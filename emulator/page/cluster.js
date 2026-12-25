@@ -342,7 +342,7 @@
         // message bar "Door open." with its small car (x 700-1222, y 602-692) and the warning triangle (1258, 613). BMW
         // takes them away again, the car (doorGone 1) and the bar (2) each at its own time; the odometer is where the bar was, or
         // its seat-belt overview as a bar of its own, 13 px higher (3)
-        const bmwDoor = car && car.door && !car.doorGone, bmwCold = car && !car.door && !!car.coldBar, bmwBar = bmwCold || (car && car.door && !(car.doorGone > 1)), belts = car && car.door && car.doorGone === 3;
+        const bmwDoor = car && car.door && !car.doorGone, bmwKey = car && !car.door && !!car.key, bmwCold = car && !car.door && !!car.coldBar, bmwBar = bmwKey || bmwCold || (car && car.door && !(car.doorGone > 1)), belts = car && car.door && car.doorGone === 3;
         if (!bmwBar && !belts) { ctx.fillStyle = '#f2f3f5'; ctx.font = '600 32px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Total 23810 km', 945, 692); }
         if (bmwDoor) {
             ctx.fillStyle = '#04060b'; ctx.fillRect(700, 170, 520, 432);
@@ -364,7 +364,9 @@
             ctx.fillStyle = '#04060b'; ctx.fillRect(694, 624, 534, 96);
             ctx.fillStyle = bar; ctx.beginPath(); lip(); ctx.lineTo(1221, 696); ctx.lineTo(701, 696); ctx.closePath(); ctx.fill();
             ctx.strokeStyle = '#f4f1ea'; ctx.lineWidth = 6; ctx.beginPath(); lip(); ctx.stroke();
-            if (bmwCold) {       // the warning at 3 °C or colder: in the door message's place; what BMW writes there is not known
+            if (bmwKey) {        // the driver got out with the engine on (its words as the G21 has them)
+                ctx.fillStyle = '#f7f5f0'; ctx.font = '700 31px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Vehicle key missing', 960, 671);
+            } else if (bmwCold) {       // the warning at 3 °C or colder: in the door message's place; what BMW writes there is not known
                 ctx.fillStyle = '#f7f5f0'; ctx.font = '600 27px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('(stand-in for BMW\'s own bar)', 960, 670);
             } else {
             // the small car from above, its open doors swung out
@@ -464,7 +466,7 @@
         document.querySelectorAll('[data-f]').forEach((b) => b.classList.toggle('on', !!scene.faults[b.dataset.f]));
         document.querySelectorAll('[data-l]').forEach((b) => b.classList.toggle('on', !!(car.lost && car.lost[b.dataset.l])));
         // the toggles follow the emulator's state (a reload or a scripted run changes it too)
-        const state = { night: car.dayNight === 'NACHT', cold: !!car.cold, tyreLow: !!car.tyreLow, kill: !!car.kill, noSign: car.sign === false, door: !!car.door };
+        const state = { night: car.dayNight === 'NACHT', cold: !!car.cold, tyreLow: !!car.tyreLow, kill: !!car.kill, noSign: car.sign === false, door: !!car.door, key: !!car.key };
         document.querySelectorAll('[data-t]').forEach((b) => { toggles[b.dataset.t] = !!state[b.dataset.t]; b.classList.toggle('on', toggles[b.dataset.t]); });
         if (car.anims !== undefined) document.getElementById('anims').checked = !!car.anims;
         window.__emu.scene = scene; window.__emu.app = app; window.__emu.car = car; window.__emu.ready = true;

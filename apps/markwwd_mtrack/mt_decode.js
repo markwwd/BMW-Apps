@@ -325,7 +325,11 @@ function ccNames(v) {
         if (!o || typeof o !== 'object' || depth > 5) return;
         if (Array.isArray(o)) { o.forEach((x) => walk(x, depth + 1)); return; }
         const id = o.cCIdentifer !== undefined ? o.cCIdentifer : o.cCIdentifier, nm = o.cCShortName || o.cCName;
-        if (id !== undefined && id !== null && typeof nm === 'string' && nm.trim()) out.push({ id: String(id), name: nm.trim(), color: enumOf(o.cCColor) });
+        if (id !== undefined && id !== null && typeof nm === 'string' && nm.trim()) {
+            const m = { id: String(id), name: nm.trim(), color: enumOf(o.cCColor) };
+            if (ccKey(o.cCShortName) || ccKey(o.cCName)) m.key = true;       // the car's key is missing, by either name
+            out.push(m);
+        }
         Object.keys(o).forEach((k) => walk(o[k], depth + 1));
     };
     walk(v, 0);
@@ -354,6 +358,14 @@ function ccEmpty(v) {
 function ccRed(color) { return color === 1 || (typeof color === 'string' && /RED|ROT/.test(color)); }
 
 /**
+ * Whether a message's name says that the car's key is not there ("Vehicle key missing" on the G21, December 2026). The
+ * names come in the car's language: English and German are known here. One about the key's battery is another message.
+ */
+const KEY = /\bkey\b|\bremote control\b|schl(\u00fc|ue)ssel|fernbedienung/i;
+const KEY_GONE = /\bmissing\b|\bnot (in|inside|detected|found|present|recogni[sz]ed)\b|\boutside\b|^no\b|fehl(t|end)|nicht (im|erkannt|gefunden|vorhanden)|^kein/i;
+function ccKey(name) { const n = String(name || '').replace(/_/g, ' ').trim(); return KEY.test(n) && KEY_GONE.test(n) && !/batter/i.test(n); }
+
+/**
  * Vehicle.statusDayNightChangeOver.dayNightChangeOver: 'day' (TAG, 1), 'night' (NACHT, 2), null (0 KEINE_AENDERUNG
  * "no change", invalid: the caller keeps what it had).
  */
@@ -368,5 +380,5 @@ module.exports = {
     rpm, speed, engineTemps, gearbox, gearSelection, program, programRaw, rawOf, driveMode, driveModeRaw, engineType, tank, ambient,
     CORNERS, tyreUnit, tyreBar, tyrePressures, tyreTemps, anyCorner,
     toL100, bcAverage, bcTravel, clock, stalk, STALK_BC, bcSelection, ccEntries, ccCount, dayNight, MODE_NAMES,
-    doors, doorMask, ccNames, ccId, ccEmpty, ccRed,
+    doors, doorMask, ccNames, ccId, ccEmpty, ccRed, ccKey,
 };

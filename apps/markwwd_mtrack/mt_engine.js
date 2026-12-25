@@ -87,7 +87,10 @@ class Engine extends EventEmitter {
         this.restoreOn = false;
         this.demo = null;          // { start, sim } while a demo plays
         this.test = false;
-        this.ccNewAt = null;
+        this.ccNewAt = null;       // when a new Check Control message came that M Track gives way to
+        this.ccWait = null;        // { at, ids }: new ones whose name has not come yet, the car standing (_ccCame)
+        this.ccKey = null;         // { at, ids }: the message that the car's key is missing, under the ids it came with
+        this.keyNow = false;       // BMW's bar with it is seen through M Track now
         this.ccPrev = null;
         this.ccSeen = false;
         this.ccIds = null;         // ccmId -> the order it became active in, while active (null until the first list)
@@ -110,7 +113,7 @@ class Engine extends EventEmitter {
         this.table = null;         // the cluster's slots as last reported, and what changed in them ({ at (clock), text })
         this.tableLog = [];
         this.doorNames = ''; this.doorMoveAt = null;
-        this.coldAt = null;        // when BMW's display last began to warn of 3 °C or colder
+        this.barAt = null;         // when BMW's bar was last opened to: its warning at 3 °C or colder, or the missing key
         this.hid = null;           // while hidden after having shown: { at, reason }
         this.still = { n: 0, max: 0, last: null };     // the app late with a frame while M Track shows: how often, the longest (ms)
         this.loopAt = null;
@@ -402,12 +405,12 @@ class Engine extends EventEmitter {
                 if (e) {
                     const first = this.ccIds === null;
                     if (first) this.ccIds = {};
-                    const over = (id) => { if (this.ccIds[id]) { delete this.ccIds[id]; this.ccEnded[id] = true; } };
+                    const over = (id) => { if (this.ccIds[id]) { delete this.ccIds[id]; this.ccEnded[id] = true; this._ccOver(id); } };
                     if (!e.length) Object.keys(this.ccIds).forEach(over);
                     e.forEach((x) => {
                         if (!x.active) { over(x.id); return; }
                         if (this.ccIds[x.id]) return;
-                        if (!first) this.ccNewAt = now;
+                        if (!first) this._ccCame(x.id, now);
                         this._noteSlots('Check Control ' + this._ccSay(x.id) + (first ? ': active since before' : ': active'));
                         this.ccIds[x.id] = ++this.ccSeq;
                         delete this.ccEnded[x.id];
@@ -416,7 +419,7 @@ class Engine extends EventEmitter {
                 } else {
                     // a list of another shape: its length, a rise is a new message
                     n = D.ccCount(v);
-                    if (num(n) && num(this.ccPrev) && n > this.ccPrev) this.ccNewAt = now;
+                    if (num(n) && num(this.ccPrev) && n > this.ccPrev) this._ccCame(null, now);
                 }
                 t.set('ccCount', n);
                 if (num(n)) this.ccPrev = n;
@@ -437,7 +440,7 @@ class Engine extends EventEmitter {
                 this.ccMsgKey = key;
                 this._ccNames(v, true);
                 this._noteSlots('Check Control message ' + this._ccSay(this.ccLast && this.ccLast.id) + (read ? ': the last one, read back' : ': new'));
-                if (!read) { this.ccNewAt = now; this.log.info('new Check Control message: M Track gives way'); }
+                if (!read) this._ccCame(D.ccId(v), now);
                 break;
             }
             case 'ccList': this._ccNames(v, false); break;
@@ -500,6 +503,59 @@ class Engine extends EventEmitter {
         if (fresh) { const id = D.ccId(v); this.ccLast = id === null ? null : { id, seq: ++this.ccSeq }; }
         const m = (this.ccLast && this.ccName[this.ccLast.id]) || (this.tele.get('ccText') === null ? list[list.length - 1] : null);
         if (m) this.tele.set('ccText', m.name.slice(0, 40));
+        // an entry taken for the missing key's own (_ccCame) turns out to be another message
+        const k = this.ccKey;
+        list.forEach((x) => { if (k && k.ids[x.id] && !x.key) { delete k.ids[x.id]; this._ccGive(this.now()); } });
+        this._ccSettle(this.now());
+    }
+    /**
+     * A new Check Control message (id: null where the car does not say it). M Track gives way to it, but for one: that
+     * the car's key is missing, as each time the driver gets out with the engine on. While the car stands, M Track stays
+     * then and BMW's own bar with it is seen through the window under the speed (_message). The message's name tells it.
+     * The two signals that say a message is new come one after the other, and either may come without the name: standing,
+     * it has T.ccNameMs to come. On the way every new message has BMW's display at once.
+     */
+    _ccCame(id, now) {
+        const sp = this.tele.get('speed'), m = id !== null && this.ccName ? this.ccName[id] : null, k = this.ccKey;
+        if (!(num(sp) && sp <= T.doorMovingKmh) || this.demo || this.test || (m && !m.key)) this._ccGive(now);
+        else if (!m && k && now >= k.at && now - k.at < T.ccNameMs) { if (id !== null) k.ids[id] = true; }       // the same message by the other signal
+        else {
+            if (!this.ccWait) this.ccWait = { at: now, ids: [] };
+            if (id !== null) this.ccWait.ids.push(id);
+            this._ccSettle(now);
+        }
+    }
+    _ccGive(now) { this.ccNewAt = now; this.log.info('new Check Control message: M Track gives way'); }
+    /** The messages that wait for their names: the missing key among them, another one, or none came in time. */
+    _ccSettle(now) {
+        const w = this.ccWait;
+        if (!w) return;
+        const named = (id) => (this.ccName && this.ccName[id]) || null, another = (id) => !!named(id) && !named(id).key;
+        const key = w.ids.some((id) => named(id) && named(id).key), other = w.ids.some(another);
+        if (!key && !other && now >= w.at && now - w.at < T.ccNameMs) return;
+        this.ccWait = null;
+        if (key) {
+            this.ccKey = { at: now, ids: {} };
+            w.ids.forEach((id) => { if (!another(id)) this.ccKey.ids[id] = true; });
+        }
+        if (other || !key) this._ccGive(now);
+    }
+    /** The car says a message is over: the missing key's, once nothing of it is active any more. */
+    _ccOver(id) {
+        const k = this.ccKey;
+        if (!k || !k.ids[id]) return;
+        delete k.ids[id];
+        if (!Object.keys(k.ids).some((x) => this.ccIds[x])) this.ccKey = null;
+    }
+    /** Whether BMW's bar with the missing key may be on its display: T.ccKeyMs, and standing for as long as the car lists it as active. */
+    _key(now) {
+        const k = this.ccKey, sp = this.tele.get('speed'), was = this.keyNow;
+        const listed = !!k && !!this.ccIds && Object.keys(k.ids).some((x) => this.ccIds[x]);
+        this.keyNow = !!k && ((now >= k.at && now - k.at < T.ccKeyMs) || (listed && !(num(sp) && sp > T.doorMovingKmh)));
+        if (!this.keyNow) this.ccKey = null;
+        if (this.keyNow === was) return;
+        if (this.keyNow) this.barAt = now;
+        this._noteSlots(this.keyNow ? 'the car\'s key is missing: BMW\'s bar with it is seen through M Track' : 'the window onto BMW\'s bar with the missing key closes');
     }
     /** A message for the Display list: its number, and its name where the cluster has said it. */
     _ccSay(id) { const m = this.ccName && this.ccName[id]; return (id === null || id === undefined ? 'without a number' : id) + (m && m.name ? ' "' + m.name.slice(0, 40) + '"' : ''); }
@@ -518,9 +574,9 @@ class Engine extends EventEmitter {
     /**
      * What the message bar says: an open door (while it is open), else a Check Control message's own name for
      * TIMING.msgShowMs after M Track came back from giving way to it. The triangle: 2 (amber) or 3 (red, while a red
-     * one is among them) while any Check Control message is active, else 1 (white) with a door open. cold: BMW's
-     * own warning that it is 3 °C or colder has the bar (_frost), through the window BMW's "Door open." has; a door is
-     * before it, a message's name after it.
+     * one is among them) while any Check Control message is active, else 1 (white) with a door open. own: BMW's
+     * own bar is seen through the window its "Door open." has, with its warning that it is 3 °C or colder ('cold', _frost)
+     * or that the car's key is missing ('key', _key); a door is before it, a message's name after it.
      */
     _message(now) {
         const mask = D.doorMask(this.doorState);
@@ -531,14 +587,15 @@ class Engine extends EventEmitter {
         // window onto the car closes doorSec after the last door opened, before what is behind it shows. Then M
         // Track's gear and speed are back until everything is closed: over BMW's own bar, whose window stays open
         // ('bmwbar'), or over M Track's notice ('after') where that is the choice
-        const choice = this.get('doorView') || 'window', since = num(this.doorOpenAt) ? now - this.doorOpenAt : -1;
+        // (BMW's bar says that the key is missing: M Track's own notice does not cover it)
+        const choice = this.keyNow ? 'window' : this.get('doorView') || 'window', since = num(this.doorOpenAt) ? now - this.doorOpenAt : -1;
         const fresh = since >= 0 && since < Math.max(1, Math.min(60, Number(this.get('doorSec')) || 8)) * 1000;
         const view = mask && !this.demo && (choice === 'window' || choice === 'notice') ? (fresh ? choice : choice === 'window' ? 'bmwbar' : 'after') : 'bar';
         let text = '';
         if (mask) text = 'Door open';
         else if (active && num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs + T.msgShowMs) text = cc.m ? cc.m.name : 'Check Control message';
         const triangle = active ? (cc.red ? 3 : 2) : (mask ? 1 : 0);
-        if (!mask && this.frostNow && !this.demo) return { text: '', doors: 0, triangle, view: 'bmwbar', cold: true };
+        if (!mask && (this.frostNow || this.keyNow) && !this.demo) return { text: '', doors: 0, triangle, view: 'bmwbar', own: this.keyNow ? 'key' : 'cold' };
         return { text, doors: mask, triangle, view };
     }
     /** BMW's warning that it is 3 °C or colder: its bar is seen through M Track for coldSec (mt_frost.js). */
@@ -548,7 +605,7 @@ class Engine extends EventEmitter {
         const showMs = Math.max(1, Math.min(60, Number(this.get('coldSec')) || 20)) * 1000;
         this.frostNow = this.frost.at({ outside: t.get('outside'), running, parked: !running && (stage === 'P' || !stage) }, now, showMs);
         if (this.frostNow === was) return;
-        if (this.frostNow) this.coldAt = now;
+        if (this.frostNow) this.barAt = now;
         this._noteSlots(this.frostNow ? t.get('outside') + ' \u00b0C outside: BMW\'s cold warning now, its bar is seen through M Track' : 'the window onto BMW\'s cold warning closes');
     }
     /**
@@ -654,6 +711,7 @@ class Engine extends EventEmitter {
             this.lastMode = mode;
         }
         const th = M.themeFor(mode, get);
+        this._ccSettle(now);
         const ccRule = get('ccGuard') === 'active' ? 'active' : 'new';
         const ccRecent = num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs;
         const ccActive = ccRecent || (ccRule === 'active' && num(t.get('ccCount')) && t.get('ccCount') > 0);
@@ -739,7 +797,7 @@ class Engine extends EventEmitter {
         // and for the list in Diagnostics
         if (!shown || o.target !== 'shown') this.slotQuietAt = null; else if (this.slotQuietAt === null) this.slotQuietAt = now + 2000;
         const held = this.away && num(this.heldUntil) && now < this.heldUntil;
-        const watch = now - this.slotWatch < 3000 || (num(this.doorMoveAt) && now - this.doorMoveAt < T.slotDoorMs) || (num(this.coldAt) && now - this.coldAt < T.slotColdMs);
+        const watch = now - this.slotWatch < 3000 || (num(this.doorMoveAt) && now - this.doorMoveAt < T.slotDoorMs) || (num(this.barAt) && now - this.barAt < T.slotBarMs);
         const first = num(this.slotQuietAt) && now >= this.slotQuietAt;
         if (first) { this.slotQuietAt = Infinity; this.tableQuiet = null; }
         if (first || now - this.slotAskAt >= (held ? T.slotPollMs : watch ? T.slotWatchMs : Infinity) || now < this.slotAskAt) { this.slotAskAt = now; out.askSlots(); }
@@ -800,6 +858,7 @@ class Engine extends EventEmitter {
         const was = this.decision.show, d = this.decision = this.sup.decide(s, now);
         this._noteShown(was, d, now);
         this._frost(now);
+        this._key(now);
         // the connection: closed for off / kill / error trip, else kept (hidden layers stay loaded)
         if (d.close) {
             if (this.out) { this.out.stop(); this.out = null; this.log.info('renderer connection closed: ' + d.reason); }

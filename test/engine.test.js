@@ -213,7 +213,7 @@ module.exports = {
         r.feed('de.bmw.infrastructure.EnvironmentalInformation', 'ExteriorTemperature', { temperatureExterior: 85 });
         r.run(3000, 0, 'P');
         assert.ok(r.out.asked >= m + 2 && r.out.asked <= m + 4, 'once a second again');
-        r.run(C.TIMING.slotColdMs + 1000, 0, 'P');
+        r.run(C.TIMING.slotBarMs + 1000, 0, 'P');
         const k = r.out.asked;
         r.run(5000, 0, 'P');
         assert.strictEqual(r.out.asked, k);
@@ -806,6 +806,74 @@ module.exports = {
         r.st.set('revFeel', 'calm');
         assert.strictEqual(r.eng.glide.look, FEEL.calm);
         assert.strictEqual(rig().eng.glide.look, FEEL.calm, 'the default');
+    },
+    'the car\'s key is missing: M Track stays while the car stands, BMW\'s own bar through its window until the key is back'() {
+        const KEY = { cCIdentifer: 57, cCShortName: 'Vehicle key missing', cCColor: 'YELLOW' }, BMW = 5;
+        const on = (id) => [{ ccmId: id, activeState: 'AKTIV' }], off = (id) => [{ ccmId: id, activeState: 'INAKTIV' }];
+        const style = (r) => r.eng.out.view.uniforms.bg.u_msg[0], shown = (r) => r.eng.decision.show;
+        const start = (st, v) => { const r = rig(st); r.show(v || 0, v ? 'D' : 'P'); r.run(C.TIMING.ccBaseMs, v || 0, v ? 'D' : 'P'); assert.strictEqual(shown(r), true); return r; };
+        // standing still through ms, never hidden on the way
+        const stays = (r, ms, what) => { for (let t = 0; t < ms; t += 100) { r.run(100, 0, 'P'); assert.ok(shown(r), what + ': hidden after ' + t + ' ms, ' + r.eng.decision.reason); } };
+        // the driver gets out, by the two signals in either order
+        [0, 1].forEach((k) => {
+            const r = start(), sigs = [() => r.feed(KI2, 'newCCMessage', KEY), () => r.feed(CCM, 'basicList', on(57))];
+            r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 'TUERKONTAKT_OFFEN' })); stays(r, 3000, 'the door');
+            r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
+            sigs[k](); r.go(100); sigs[1 - k]();
+            stays(r, 1000, 'order ' + k);
+            assert.strictEqual(style(r), BMW); assert.strictEqual(r.eng.previewModel().view.uniforms.bg.u_msg[0], BMW);
+            assert.deepStrictEqual(r.eng._message(r.now()), { text: '', doors: 0, triangle: 2, view: 'bmwbar', own: 'key' });
+            stays(r, C.TIMING.ccKeyMs * 3, 'for as long as the key is away'); assert.strictEqual(style(r), BMW);
+            // the door opens: its own view; then the key is back
+            r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 'TUERKONTAKT_OFFEN' })); stays(r, 1000, 'the door again'); assert.strictEqual(style(r), 2);
+            r.feed(CCM, 'basicList', off(57)); r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({})); stays(r, 1000, 'back');
+            assert.strictEqual(style(r), 0);
+            const log = r.eng.tableLog.map((x) => x.text).join('\n');
+            assert.ok(/57 "Vehicle key missing"/.test(log) && /bar with it is seen through M Track/.test(log) && /missing key closes/.test(log), log);
+        });
+        // the list never carries it, or carries it under a number of its own that has no name
+        const a = start(); a.feed(KI2, 'newCCMessage', KEY); stays(a, C.TIMING.ccKeyMs - 500, 'no list'); assert.strictEqual(style(a), BMW);
+        stays(a, 1000, 'no list, after its time'); assert.strictEqual(style(a), 0);
+        [0, 1].forEach((k) => {
+            const b = start(), sigs = [() => b.feed(KI2, 'newCCMessage', KEY), () => b.feed(CCM, 'basicList', on(900))];
+            sigs[k](); b.go(100); sigs[1 - k](); stays(b, C.TIMING.ccKeyMs * 2, 'its own number ' + k); assert.strictEqual(style(b), BMW);
+            b.feed(CCM, 'basicList', off(900)); stays(b, 500, 'over'); assert.strictEqual(style(b), 0);
+        });
+        // the key is back soon: the window closes with it, not after its time
+        const s = start(); s.feed(KI2, 'newCCMessage', KEY); s.feed(CCM, 'basicList', on(57)); stays(s, 2000, 'soon'); assert.strictEqual(style(s), BMW);
+        s.feed(CCM, 'basicList', off(57)); stays(s, 300, 'back soon'); assert.strictEqual(style(s), 0);
+        // its name comes after the wait: M Track gives way as to any message, and knows the number the next time
+        const c = start(); c.feed(CCM, 'basicList', on(57)); c.run(C.TIMING.ccNameMs + 100, 0, 'P'); assert.strictEqual(c.eng.decision.reason, 'cc');
+        c.feed(KI2, 'ccList', { list: [KEY] }); c.feed(CCM, 'basicList', off(57)); c.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 500, 0, 'P');
+        c.feed(CCM, 'basicList', on(57)); stays(c, 2000, 'known by now'); assert.strictEqual(style(c), BMW);
+        // M Track's own notice of a door does not cover BMW's bar then
+        const n = start({ doorView: 'bar' }); n.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({})); n.feed(KI2, 'newCCMessage', KEY); n.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 'TUERKONTAKT_OFFEN' })); stays(n, 1000, 'a door');
+        assert.strictEqual(style(n), 2);
+    },
+    'the car\'s key is missing: every other message, and this one on the way, still gets BMW\'s whole display'() {
+        const msg = (id, name, color) => ({ cCIdentifer: id, cCShortName: name, cCColor: color || 'YELLOW' }), KEY = msg(57, 'Vehicle key missing');
+        const on = (id) => [{ ccmId: id, activeState: 'AKTIV' }];
+        const start = (st, v) => { const r = rig(st); r.show(v || 0, v ? 'D' : 'P'); r.run(C.TIMING.ccBaseMs, v || 0, v ? 'D' : 'P'); assert.strictEqual(r.eng.decision.show, true); return r; };
+        const gone = (r, what) => { r.go(10); assert.strictEqual(r.eng.decision.reason, 'cc', what); };
+        // named: at once, standing too
+        ['Engine oil pressure', 'Key battery low', 'Washer fluid missing', 'Tyre pressure'].forEach((name) => { const r = start(); r.feed(KI2, 'newCCMessage', msg(7, name)); gone(r, name); });
+        // without a name: standing after a moment, on the way at once
+        const a = start(); a.feed(KI2, 'newCCMessage', { cCIdentifer: 8 }); a.run(C.TIMING.ccNameMs + 50, 0, 'P'); assert.strictEqual(a.eng.decision.reason, 'cc');
+        const b = start({}, 50); b.feed(CCM, 'basicList', on(8)); gone(b, 'on the way');
+        // the key's own message on the way
+        const c = start({}, 50); c.feed(KI2, 'newCCMessage', KEY); gone(c, 'on the way, the key');
+        c.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 500, 50, 'D'); assert.strictEqual(c.eng.out.view.uniforms.bg.u_msg[0], 0, 'back, no window left over');
+        // another one while the key is missing, a red one with it, and one that was taken for the key's own entry
+        const d = start(); d.feed(KI2, 'newCCMessage', KEY); d.run(1000, 0, 'P'); d.feed(KI2, 'newCCMessage', msg(9, 'Engine oil pressure', 'RED')); gone(d, 'another one');
+        const e = start(); e.feed(CCM, 'basicList', on(57).concat(on(9))); e.feed(KI2, 'ccList', { list: [KEY, msg(9, 'Engine oil pressure', 'RED')] }); gone(e, 'both at once');
+        const f = start(); f.feed(KI2, 'newCCMessage', KEY); f.go(50); f.feed(CCM, 'basicList', on(9)); f.run(500, 0, 'P'); assert.strictEqual(f.eng.decision.show, true);
+        f.feed(KI2, 'ccList', { list: [KEY, msg(9, 'Engine oil pressure', 'RED')] }); gone(f, 'its name says it is another');
+        // the strict setting, the demo
+        const g = start({ ccGuard: 'active' }); g.feed(KI2, 'newCCMessage', KEY); g.feed(CCM, 'basicList', on(57)); gone(g, 'While any is active');
+        const h = start(); h.eng.startDemo(); h.go(10); h.feed(KI2, 'newCCMessage', KEY); gone(h, 'the demo');
+        // driving off with it: the window closes after its time
+        const i = start(); i.feed(KI2, 'newCCMessage', KEY); i.feed(CCM, 'basicList', on(57)); i.run(5000, 0, 'P'); i.run(C.TIMING.ccKeyMs, 30, 'D');
+        assert.deepStrictEqual([i.eng.decision.show, i.eng.out.view.uniforms.bg.u_msg[0]], [true, 0]);
     },
     'the warning at 3 degrees or colder: BMW\'s own bar through its window for a while, nothing drawn; a door first, never in the demo'() {
         const ENV = require(A + 'mt_signals').SUBSCRIPTIONS.filter((s) => s[2].indexOf('ExteriorTemperature') >= 0)[0][0];

@@ -146,6 +146,10 @@ module.exports = {
             [{ id: '41', name: 'Tyre pressure', color: 'YELLOW' }, { id: '7', name: 'Oil', color: 1 }]);
         assert.deepStrictEqual(D.ccNames({ cCIdentifer: 3, cCShortName: 'x' }), [{ id: '3', name: 'x', color: undefined }]);
         assert.deepStrictEqual(D.ccNames({ cCIdentifer: 3, cCShortName: '  ' }), []);
+        // that the car's key is missing, by either of the two names; one about its battery or another thing missing is not that
+        assert.deepStrictEqual(['Vehicle key missing', 'KEY_NOT_IN_VEHICLE', 'Key not detected', 'No remote control in vehicle', 'Fahrzeugschl\u00fcssel fehlt', 'Schluessel nicht im Fahrzeug'].map(D.ccKey), [true, true, true, true, true, true]);
+        assert.deepStrictEqual(['Key battery low', 'Battery in key missing', 'Washer fluid missing', 'Keyless entry fault', 'Remote control', 'Tyre pressure not detected', '', null, undefined].map(D.ccKey), Array(9).fill(false));
+        assert.deepStrictEqual(D.ccNames({ cCIdentifer: 57, cCShortName: 'IDG', cCName: 'Vehicle key missing', cCColor: 'YELLOW' }), [{ id: '57', name: 'IDG', color: 'YELLOW', key: true }]);
         assert.deepStrictEqual(D.ccNames([]), []);
         assert.deepStrictEqual(D.ccNames('x'), []);
         assert.ok(D.ccRed('RED') && D.ccRed(1) && D.ccRed('CC_ROT') && !D.ccRed('YELLOW') && !D.ccRed(undefined) && !D.ccRed(2));

@@ -283,14 +283,14 @@ module.exports = {
     },
     'view: 3 degrees or colder: the window onto BMW\'s own bar, as with an open door, and nothing drawn in its place; the sign\'s window stays as it is'() {
         const at = (m, more) => build(T0, { speed2: 'mph' }, Object.assign({ message: Object.assign({ text: '', doors: 0, triangle: 0, view: 'bar' }, m) }, more || {}));
-        const cold = at({ cold: true, view: 'bmwbar' }), door = at({ doors: 1, text: 'Door open', view: 'bmwbar' }), none = at({});
+        const cold = at({ own: 'cold', view: 'bmwbar' }), door = at({ doors: 1, text: 'Door open', view: 'bmwbar' }), none = at({});
         assert.deepStrictEqual(cold.uniforms.bg.u_msg, [5, 0, 0, 0]);
         assert.deepStrictEqual(Object.keys(cold.uniforms.bg).filter((k) => String(cold.uniforms.bg[k]) !== String(door.uniforms.bg[k])), ['u_fade'], 'the window of an open door');
         assert.deepStrictEqual([cold.show.centre, cold.texts.mode.text, cold.texts.msg.text, cold.texts.speed2.text, cold.texts.unit.text], [true, '', '', '', 'km/h'], 'gear and speed stay, the bar has the bottom row');
         const own = Object.keys(cold.texts).filter((k) => cold.texts[k].text && !none.texts[k].text);
         assert.deepStrictEqual(own, [], 'no text of M Track\'s for it');
         assert.deepStrictEqual([cold.uniforms.bg.u_fade[0], door.uniforms.bg.u_fade[0], none.uniforms.bg.u_fade[0]], [1, 0, 1], 'BMW\'s own speed-limit sign is still seen');
-        assert.strictEqual(at({ cold: true, view: 'bmwbar', triangle: 2 }).uniforms.bg.u_msg[2], 2, 'an active Check Control message keeps its triangle');
+        assert.strictEqual(at({ own: 'key', view: 'bmwbar', triangle: 2 }).uniforms.bg.u_msg[2], 2, 'an active Check Control message keeps its triangle');
         assert.strictEqual(none.uniforms.bg.u_msg[0], 0);
     },
     'view: M Track\'s sign in motion: its size and glow go to the wing, the figure\'s size to its text; without them it stands'() {

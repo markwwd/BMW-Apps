@@ -91,6 +91,13 @@ until everything is closed, BMW's whole display, or [M Track's bar alone](screen
 At 3 °C and below BMW's display warns in its bar under the speed. M Track lets BMW's own bar show there, as with an open door (the screenshot uses the
 emulator's stand-in for it), for 20 s: when it gets that cold on the way, or when a drive starts that cold. **Diagnostics → BMW's cold warning stays** sets the time.
 
+### The key left the car
+
+![BMW's own bar "Vehicle key missing" through M Track](screenshots/42-key-missing.png)
+
+Get out with the engine on, and BMW's bar says "Vehicle key missing" when the door closes. M Track stays, and BMW's own bar is seen under the speed until the key is back (the screenshot uses the
+emulator's stand-in). Every other Check Control message still gets BMW's whole display.
+
 ### BMW's own lists
 
 The station list that the steering wheel's roller opens has the same place on the cluster as M Track, and the cluster shows
@@ -141,7 +148,7 @@ until you resume or change mode.
 ## Safety in one paragraph
 
 BMW's warning lights stay above the theme, and the KOMBI takes the theme off for its own warnings. M Track gives
-way at once to each new Check Control message, to a missing speed (1 s) or rpm (1.5 s), to renderer errors or a
+way at once to each new Check Control message (only "Vehicle key missing", with the car standing, shows in BMW's own bar through M Track), to a missing speed (1 s) or rpm (1.5 s), to renderer errors or a
 quarantine, to its own errors, and to a `DISABLE` file in its data folder. It shows `--` for anything the car does
 not send and never invents values. It is read-only: no coding, no diagnostics, no firmware changes. Details:
 [docs/SAFETY.md](docs/SAFETY.md).
@@ -169,9 +176,9 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 212 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 214 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
-npm run shots                                    # 71 scenarios: the decision and what is drawn, screenshots/
+npm run shots                                    # 75 scenarios: the decision and what is drawn, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
 ```
 

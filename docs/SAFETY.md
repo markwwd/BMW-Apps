@@ -43,12 +43,16 @@ it should, and never shows numbers it does not have.
   Covered then is what BMW shows in the middle, the rear seat-belt overview included. The red seat-belt light keeps its
   window, and BMW's telltales and Check Control pop-ups come first as always. *Diagnostics → While a door is open* can
   show M Track's bar "Door open." instead of BMW's until everything is closed, or BMW's whole display.
-- **The message bar is M Track's own notice, never a replacement.** BMW's Check Control pop-up always comes first: M
-  Track gives way to it. The bar (an open door; afterwards the message's name; a triangle while a message is active)
+- **The message bar is M Track's own notice, never a replacement.** BMW's Check Control pop-up comes first: M
+  Track gives way to it, but for one message that BMW's own bar shows through M Track's window (below). The bar (an open door; afterwards the message's name; a triangle while a message is active)
   only says what the car's own signals say, and shows nothing when they are missing. For BMW's own warning at 3 °C or
   colder, which has the same place, M Track opens a window (0.6.0): it can be made shorter or longer, but not switched off. The door switches are read only
   where the build on the head unit could add them (Diagnostics says so); without them an open door is not shown by M
   Track, as before 0.3.3. BMW's telltales stay above everything.
+- **"Vehicle key missing" keeps M Track on, and stays in sight (0.6.1).** The car says so when the driver gets out with the engine on. At up to 5 km/h M Track does not give way to this one
+  message: BMW's own bar with it is seen through the window under the speed until the car says it is over (without that word: for 20 s), and M Track's triangle stands above. It is known
+  by its name alone (`ccKey` in `mt_decode.js`). A message with another name, one whose name does not come within 0.25 s, one above 5 km/h or with the speed unknown, and any other one that comes meanwhile
+  have BMW's whole display as before.
 - **Nothing is written to the car.** Every signal is a read-only subscription or getter. There is no coding, no
   UDS (diagnostic) request, and no change to firmware or to other apps' configuration.
 
@@ -67,7 +71,7 @@ the conditions all hold again, it waits 1 s before showing.
 | cluster-render is not available | no service, or one without text layers (cluster-render < 0.9.0) | no |
 | The cluster refused part of the theme | an effect layer or asset in `error` (a shader the KOMBI did not compile, memory full) | no |
 | BMW display restored | Home → BMW display now, until Resume or the next driving-mode change | it is the switch |
-| A Check Control message | each new message (`newCCMessage`, the same message again too; not the last message read back, which is the first value after the app's start and its repeats within 10 s, or the same one again within 5 s after its provider was away; or an entry of `basicList` that becomes active: `activeState` AKTIV) gives way for 15 s; setting *While any is active* gives way as long as any entry is active (until the car reports it INAKTIV) | strict option only |
+| A Check Control message | each new message (`newCCMessage`, the same message again too; not the last message read back, which is the first value after the app's start and its repeats within 10 s, or the same one again within 5 s after its provider was away; or an entry of `basicList` that becomes active: `activeState` AKTIV) gives way for 15 s; setting *While any is active* gives way as long as any entry is active (until the car reports it INAKTIV). Not "Vehicle key missing" at up to 5 km/h (0.6.1, above): BMW's own bar with it is seen through M Track; standing still, a message without a name has 0.25 s to get one | strict option only |
 | BMW warns about the car ahead | the display data's warning colour or symbol for the cruise control (`LDM_CRITICAL`, `LDM_CAR_CRITICAL`), and 3 s after it | no |
 | A door is open | a door switch reads open and the speed is above 5 km/h: BMW's display, until the door is closed. With *Diagnostics → While a door is open: BMW's whole display*, at any speed | the standstill part: setting |
 | Waiting for the Check Control signal | at start, until the Check Control list has come (at most 10 s, or 1.5 s after its interface subscribed) | no |

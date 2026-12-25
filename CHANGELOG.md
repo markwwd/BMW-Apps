@@ -1,5 +1,14 @@
 # Changelog
 
+## M Track 0.6.1 (2026-12-25)
+
+- **M Track stays when the car says "Vehicle key missing".** That comes when the driver gets out with the engine on and closes the door. It is a Check Control message, and M Track
+  gave way to it for 15 s like to any other. While the car stands (up to 5 km/h) M Track now stays, and BMW's own bar with the message is seen through
+  the window under the speed, as with "Door open.", until the key is back.
+- Only this one message, known by its name. Every other Check Control message still gets BMW's whole display at once, also while the key is missing, and so does this one on the way.
+  Standing still, a message that comes without its name waits a quarter of a second for it. *Diagnostics → Check Control messages → While any is active* gives way to this one too.
+- *Diagnostics → Car signals → Display* notes the message with its number and name, and when the window onto BMW's bar opens and closes.
+
 ## M Track 0.6.0 (2026-12-24)
 
 - **The low outside temperature warning is BMW's own bar**, seen through M Track like BMW's "Door open.". The bar 0.5.9 drew itself is gone. When it gets

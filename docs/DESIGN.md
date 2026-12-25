@@ -242,6 +242,16 @@ outside temperature (`mt_frost.js`):
 - A door has its own view before it. The name of a Check Control message (M Track's bar) waits until the time is over; its triangle stays.
 - The bar's place is taken from "Door open."; how the warning looks on the G21 has not been photographed yet.
 
+## "Vehicle key missing" (0.6.1)
+
+The car says it when the driver gets out with the engine on: the bar comes as the door closes, where "Door open." was (reported from the G21, December 25; there M Track 0.6.0 gave way to it for 15 s).
+M Track stays and opens the same window as for the cold warning (`u_msg.x` 5), and draws only its triangle in the message's colour.
+
+- The window is open until `basicList` reports the message INAKTIV, or for `ccKeyMs` (20 s) where the list does not carry it; on the way never longer than those 20 s. If BMW takes its bar away earlier, its mileage shows there.
+- `newCCMessage` and `basicList` both say that a message is new, in no known order, and only the first has the name. Standing still, one without a name waits `ccNameMs` (0.25 s) for it.
+  Once named, the number is known for the next time.
+- An open door has its own view before it, always with BMW's own bar then, whatever *While a door is open* says. The cold warning has the same bar: whichever BMW shows is seen.
+
 ## M Track's own speed-limit sign (0.3.4)
 
 On BMW's M cluster the recognized limit sits on the left wing's bottom edge, between the fuel dial and the bracket

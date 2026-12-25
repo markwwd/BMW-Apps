@@ -249,6 +249,15 @@ function ccMessage() {
         feed(IF.CCM, 'basicList', Car.ccList.concat([{ ccmId: id, activeState: 'INAKTIV' }]));
     }, 20000);
 }
+/** The driver gets out with the engine on: the car says that its key is missing, until it is back. BMW's own bar shows it, where "Door open." was. */
+function keyMissing(on) {
+    if (on === !!Car.keyGone) return;
+    Car.keyGone = on;
+    const id = 57, named = { cCIdentifer: id, cCShortName: 'Vehicle key missing', cCColor: 'YELLOW' };
+    Car.ccList = Car.ccList.filter((e) => e.ccmId !== id);
+    if (on) { Car.ccList = Car.ccList.concat([{ ccmId: id, activeState: 'AKTIV' }]); feed(IF.KI2, 'newCCMessage', named); }
+    feed(IF.CCM, 'basicList', on ? Car.ccList : Car.ccList.concat([{ ccmId: id, activeState: 'INAKTIV' }]));
+}
 
 /* ---------------- the app ---------------- */
 let child = null;
@@ -328,6 +337,7 @@ function control(m) {
     else if (a === 'manual') Object.assign(Car.manual, m.value || {});
     else if (a === 'bc') bcPress();
     else if (a === 'cc') ccMessage();
+    else if (a === 'key') keyMissing(!!m.value);
     else if (a === 'night') Car.dayNight = m.value ? 'NACHT' : 'TAG';
     else if (a === 'cold') Car.cold = !!m.value;
     else if (a === 'outside') { const c = Number(m.value); if (c <= 3 && Car.outside > 3) Car.coldUntil = Date.now() + 20000; Car.outside = c; }
@@ -367,7 +377,7 @@ setInterval(() => {
     const snap = cr.snapshot();
     snap.clients.forEach((c) => c.layers.forEach((l) => { if (l.visible && l.links.u_alive) aliveLow = Math.min(aliveLow, Number(l.links.u_alive[0])); }));
     const msg = JSON.stringify({ t: 'scene', scene: snap, car: { scenario: Car.scenario, mode: Car.mode, at: Car.at, dayNight: Car.dayNight, lost: Car.lost, cold: Car.cold,
-        tyreLow: !!Car.tyreLow, outside: Car.outside, coldBar: Date.now() < Car.coldUntil, sign: Car.sign !== false, limit: Car.limit || 90, lim: Car.lim, limAssist: Car.limAssist, acc: Car.acc, program: Car.program, lane: Car.lane, door: Car.door || '', doorGone: Car.doorGone || 0, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, aliveLow, ccShown: Date.now() < (Car.ccPopupUntil || 0),
+        tyreLow: !!Car.tyreLow, outside: Car.outside, coldBar: Date.now() < Car.coldUntil, key: !!Car.keyGone, sign: Car.sign !== false, limit: Car.limit || 90, lim: Car.lim, limAssist: Car.limAssist, acc: Car.acc, program: Car.program, lane: Car.lane, door: Car.door || '', doorGone: Car.doorGone || 0, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, aliveLow, ccShown: Date.now() < (Car.ccPopupUntil || 0),
         sim: raw() }, app: appStatus, logs: logs.slice(-40), centre: NO_CENTRE ? null : 'http://localhost:' + CENTRE_PORT });
     if (msg === lastPush) return;
     lastPush = msg;

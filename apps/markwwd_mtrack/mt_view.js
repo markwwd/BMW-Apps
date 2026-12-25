@@ -240,9 +240,9 @@ function build(input) {
     // M Track's notice in place of BMW's bar: M Track's gear, speed and mode make room, the speed stands small above.
     // 4: BMW's picture has had its time; no window, M Track's gear and speed, the notice until everything is closed.
     // 5: the same after 2: BMW's own bar stays, through a window along its lip (CAR.doorWindow.bar); it is also where
-    // BMW's display warns that it is 3 °C or colder (cold)
-    const im = input.message || {}, cold = !im.doors && im.cold === true;
-    const doorStyle = im.doors || cold ? { window: 2, notice: 3, after: 4, bmwbar: 5 }[im.view] || 0 : 0, doorView = doorStyle === 2 || doorStyle === 3, notice = doorStyle === 3 || doorStyle === 4;
+    // BMW's display warns that it is 3 °C or colder, or says that the car's key is missing (own)
+    const im = input.message || {}, bmwsBar = !im.doors && !!im.own;
+    const doorStyle = im.doors || bmwsBar ? { window: 2, notice: 3, after: 4, bmwbar: 5 }[im.view] || 0 : 0, doorView = doorStyle === 2 || doorStyle === 3, notice = doorStyle === 3 || doorStyle === 4;
 
     // background: black, BMW's gear letter open, the side blocks' hairlines and the tyre symbol
     const bw = C.CAR.badgeWindow;
@@ -285,7 +285,7 @@ function build(input) {
         // x: which of BMW's left-side drawings show through (1 the recognized sign, 2 LIM ASSIST, 3 both)
         // BMW's own sign shows through its window unless M Track draws the limit itself, at the M cluster's place, the car
         // says there is none, or a door is open: with no sign there, a piece of BMW's bottom line would stand in it
-        u_fade: [(get('carSign') !== false && !ownLimit && !sign.none && (!doorStyle || cold) ? 1 : 0) + (lim ? 2 : 0), bw.fade, hw.fade, pw.fade],
+        u_fade: [(get('carSign') !== false && !ownLimit && !sign.none && (!doorStyle || bmwsBar) ? 1 : 0) + (lim ? 2 : 0), bw.fade, hw.fade, pw.fade],
         u_lines: [TY.divider[0], TY.divider[1], TY.divider[2], tyres && !lim ? 0.82 : 0,
             r[0], r[1] - 52, r[2], 0.42, r[1] - 44, r[1], r[2], 0.85],
         u_ring: [TY.icon[0], TY.icon[1], TY.icon[2], tyres ? 0.75 : 0],

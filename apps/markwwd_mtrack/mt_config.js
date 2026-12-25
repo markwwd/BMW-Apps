@@ -285,6 +285,8 @@ const TIMING = {
     probeSettleMs: 10000,     // and count as subscribed safely once the app still runs this long after
     pollBackoffMs: 2000,
     ccHoldMs: 15000,         // a new Check Control message: M Track gives way this long
+    ccNameMs: 250,           // standing still, a new message whose name has not come waits this long for it: is it that the key is missing?
+    ccKeyMs: 20000,          // BMW's bar with that one is seen through M Track this long, and standing still until the car says it is over
     ccBaseMs: 10000,         // the first newCCMessage this soon after its provider came is the car's last one read back, not a new one
     ccRereadMs: 5000,        // the same one again this soon after its provider was away: read back too
     msgShowMs: 20000,        // then its name shows in the message bar this long; after that the triangle alone
@@ -298,7 +300,7 @@ const TIMING = {
     listMaxMs: 60000,        // (a list reported for longer than this is not waited for)
     slotWatchMs: 1000,       // the same for Diagnostics > Car signals > Display: while that is open, and ...
     slotDoorMs: 120000,      // ... for this long after a door moved, and
-    slotColdMs: 60000,       // ... after it got 3 degC or colder: BMW's own warning comes and goes then
+    slotBarMs: 60000,        // ... after BMW's bar is seen through M Track for its cold warning or the missing key
     flashMs: 125,            // shift flash half-period (app-switched: the KOMBI may not play animations)
     // the fade the KOMBI plays if the app stops: long enough for a busy head unit (a hold of 450 ms, before 0.5.5, let the
     // theme blink when the app came 0.3 s late), and gone within the time a missing speed is given

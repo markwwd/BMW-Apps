@@ -11,13 +11,13 @@ the parked test below.
 | Area | Emulator / tests | Needs the car |
 |---|---|---|
 | Package build (kit `build.py`, RHMI screens, manifest, signals) | built and parsed; flags match those other installed apps use | the Store's build on the head unit with its own oap-sdk; installation; the tile |
-| Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 212 automated tests on 8.16.2 and 22 | — |
+| Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 214 automated tests on 8.16.2 and 22 | — |
 | cluster-render messages (assets, fonts, effect and text layers, uniforms, values, links, animations) | exact message stream checked against the protocol, layer and asset limits, field ranges, refs and frames as the real service checks them, pixel memory (about 1.4 MB of assets of 16 MB; 60 layers of 64, 61 with the test pattern) | the real service accepting every message (0.9.0+) |
 | Shaders (GLSL ES 1.00) | compiled and drawn in WebGL 1; budgets inside the KOMBI marks (≤ 2 texture reads, ≤ 22 uniform vectors, small fixed loops, under 4,000 tokens) | the KOMBI's GPU compiling them, frame rate, no restarts (cluster-render's loss guard would quarantine) |
 | Text layers (distance-field fonts) | laid out as the service does, drawn in WebGL | the service's own SDF text shader on the KOMBI |
 | Geometry: 1920 × 720, hood line, BMW gear window, seat-belt light | every layer checked against the X3 measurements; test pattern | **the G21's real visible area** (photograph the test pattern) and where BMW's gear letter really sits |
 | Telltales above the theme | stand-in drawing only | that BMW's warning lights show over M Track |
-| Check Control pop-ups | M Track hides at once on a new message (15 s); `basicList` entries `{ ccmId, activeState }` as BMW's own apps read them | the signal (`CheckControlMaster.basicList`, `KombiInterface_2.newCCMessage`) on this car |
+| Check Control pop-ups | M Track hides at once on a new message (15 s), but for "Vehicle key missing" while the car stands; `basicList` entries `{ ccmId, activeState }` as BMW's own apps read them | the signal (`CheckControlMaster.basicList`, `KombiInterface_2.newCCMessage`) on this car |
 | The app installs (0.3.3) | the build's trial with a stand-in for BMW's generator: one that refuses an interface (that one is left out and named), one that takes everything or cannot run (nothing added: the manifest is the one 0.3.1 builds on the same unit, compared whole) | **that it installs**; what Diagnostics → Car signals says the trial did |
 | An open door, a message's name | the door switches and `ccList` as other apps read them: the bar, the car with its doors, giving way above 5 km/h; BMW's picture for its time, then M Track's middle over BMW's bar until everything is closed; a name's letters made plain and made to fit | the doors' values are right on the G21 (0.4.7, December 22); **how long BMW's picture stays** |
 | KOMBI warning lock, BMW taking the panel | M Track hides and backs off; BMW's list in the panel's place is never asked away, and M Track is back within 1.1 s after it | the target states and slots the real service reports |
@@ -75,8 +75,11 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.6.0
+## After installing 0.6.1
 
+- **"Vehicle key missing" (0.6.1):** parked in P with the engine on and M Track showing, get out with the key and close the door: M Track should stay, with BMW's own bar under the speed. Is the bar whole? How long does it stay?
+  Then get back in: does M Track stay on until you drive off? If it still goes away, photograph *Diagnostics → Car signals → Display* right after: it lists each message with its number and
+  name, and why M Track hid. Without a name there (only a number), M Track cannot know the message.
 - **BMW's cold warning (0.6.0):** with 3 °C or less outside, start a drive with M Track on: BMW's own bar should show under the speed. Is it whole, with its upper line? How long does it stay, and does
   BMW's mileage stand in its place before M Track's row is back? *Diagnostics → BMW's cold warning stays* sets the time. If the bar is cut or missing, photograph it (a passenger, or parked), and parked
   *Diagnostics → Car signals → Display*: it says when M Track opened the window and what BMW's display showed then.
