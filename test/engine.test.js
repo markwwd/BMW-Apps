@@ -834,7 +834,7 @@ module.exports = {
         assert.strictEqual(rig().eng.glide.look, FEEL.calm, 'the default');
     },
     'the car\'s key is missing: M Track stays while the car stands, BMW\'s own bar through its window until the key is back'() {
-        const KEY = { cCIdentifer: 57, cCShortName: 'Vehicle key missing', cCColor: 'YELLOW' }, BMW = 5, BAR = 8000;
+        const KEY = { cCIdentifer: 57, cCShortName: 'Vehicle key missing', cCColor: 'YELLOW' }, BMW = 6, BAR = 20000;
         const on = (id) => [{ ccmId: id, activeState: 'AKTIV' }], off = (id) => [{ ccmId: id, activeState: 'INAKTIV' }];
         const style = (r) => r.eng.out.view.uniforms.bg.u_msg[0], shown = (r) => r.eng.decision.show;
         const start = (st, v) => { const r = rig(st); r.show(v || 0, v ? 'D' : 'P'); r.run(C.TIMING.ccBaseMs, v || 0, v ? 'D' : 'P'); assert.strictEqual(shown(r), true); return r; };
@@ -903,13 +903,13 @@ module.exports = {
         const g = start({ ccGuard: 'active' }); g.feed(KI2, 'newCCMessage', KEY); g.feed(CCM, 'basicList', on(57)); gone(g, 'While any is active');
         const h = start(); h.eng.startDemo(); h.go(10); h.feed(KI2, 'newCCMessage', KEY); gone(h, 'the demo');
         // driving off with it: the window closes after its time
-        const i = start(); i.feed(KI2, 'newCCMessage', KEY); i.feed(CCM, 'basicList', on(57)); i.run(5000, 0, 'P'); i.run(8000, 30, 'D');
+        const i = start(); i.feed(KI2, 'newCCMessage', KEY); i.feed(CCM, 'basicList', on(57)); i.run(5000, 0, 'P'); i.run(20000, 30, 'D');
         assert.deepStrictEqual([i.eng.decision.show, i.eng.out.view.uniforms.bg.u_msg[0]], [true, 0]);
     },
     'the warning at 3 degrees or colder: BMW\'s own bar through its window for a while, nothing drawn; a door first, never in the demo'() {
         const ENV = require(A + 'mt_signals').SUBSCRIPTIONS.filter((s) => s[2].indexOf('ExteriorTemperature') >= 0)[0][0];
         const out = (r, c) => r.feed(ENV, 'ExteriorTemperature', { temperatureExterior: Math.round((c + 40) / 0.5) });
-        const style = (r) => r.eng.out.view.uniforms.bg.u_msg[0], BMW = 5;
+        const style = (r) => r.eng.out.view.uniforms.bg.u_msg[0], BMW = 6;
         const r = rig();
         out(r, 4.5); r.show(50, 'D');
         r.run(2000, 50, 'D'); assert.strictEqual(style(r), 0);
@@ -917,7 +917,7 @@ module.exports = {
         out(r, 3); r.run(500, 50, 'D'); assert.strictEqual(style(r), BMW);
         assert.strictEqual(r.eng.previewModel().view.uniforms.bg.u_msg[0], BMW);
         assert.strictEqual(Object.keys(r.eng.out.view.texts).filter((k) => r.eng.out.view.texts[k].text).length, texts - 1, 'the driving mode makes room, M Track writes nothing of its own');
-        r.run(7000, 50, 'D'); assert.strictEqual(style(r), BMW, '8 s');
+        r.run(19000, 50, 'D'); assert.strictEqual(style(r), BMW, '20 s');
         r.run(1000, 50, 'D'); assert.strictEqual(style(r), 0, 'its time is over');
         assert.deepStrictEqual(r.eng.tableLog.map((x) => x.text).filter((x) => /warn/.test(x)), ['3 \u00b0C outside: BMW\'s cold warning now, its bar is seen through M Track', 'the window onto BMW\'s cold warning closes'], 'noted for the Display list');
         // how long: a setting

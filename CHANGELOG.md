@@ -1,5 +1,13 @@
 # Changelog
 
+## M Track 0.6.4 (2026-12-26)
+
+- **The window onto BMW's warning bar is lower, instead of open for a shorter time.** For the warning at 3 °C or colder and "Vehicle key missing" it now begins where that bar begins. It began 14 px higher, for the
+  taller seat-belt bar BMW has with a door open, and that is where the pieces of BMW's map stood (a photo of the G21, measured: the map ends at y 603, the bar begins at y 602).
+  Once BMW's bar has gone, only BMW's own bottom row shows there until the window closes.
+- The window stays open for 20 s again, so that BMW's bar is not covered early. *Diagnostics → BMW's warning bar stays* is back at 20 s once, also where 0.6.3 had saved its 8 s.
+- With a door open the window is as it was.
+
 ## M Track 0.6.3 (2026-12-26)
 
 - **The 4 like BMW's**, in the gear, the speed and on the rev scale. Its middle line stuck out on both sides. On BMW's M cluster the slanted stroke runs into the line's left end, and right of the

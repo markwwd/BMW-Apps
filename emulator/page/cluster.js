@@ -314,6 +314,10 @@
         // the map area (slot 0x100), drawn by BMW
         ctx.fillStyle = '#0c1a2c'; ctx.fillRect(700, 170, 520, 432);
         ctx.fillStyle = '#284a6e'; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BMW map / assist view', 960, 360);
+        // (its roads go on down to y 603, fading: measured on a photo of the G21)
+        const road = ctx.createLinearGradient(0, 560, 0, 604);
+        road.addColorStop(0, '#aeb4bd'); road.addColorStop(0.6, '#8d939c'); road.addColorStop(1, 'rgba(12,26,44,0)');
+        ctx.strokeStyle = road; ctx.lineWidth = 5; ctx.beginPath(); [[884, 872], [889, 893], [1112, 1122]].forEach((x) => { ctx.moveTo(x[0], 560); ctx.lineTo(x[1], 604); }); ctx.stroke();
         // the HMI's right-hand widget, slot 0x200: off screen while the panel shows (cluster-render README)
         const panelOn = scene && (scene.panel.state === 'shown' || scene.panel.state === 'lingering');
         if (!panelOn) {

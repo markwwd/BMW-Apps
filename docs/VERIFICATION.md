@@ -75,11 +75,11 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.6.3
+## After installing 0.6.4
 
 - **The 4 (0.6.3):** in the gear, the speed and on the rev scale: its middle line ends with the slanted stroke on the left and only just passes the stem on the right.
-- **BMW's warning bar (0.6.3):** with the warning at 3 °C or colder, or with "Vehicle key missing": M Track's row under the speed should be back about when BMW's bar goes, with no pieces of the map there.
-  If pieces still show, set *Diagnostics → BMW's warning bar stays* shorter; if the bar is cut off early, longer. How many seconds fit?
+- **BMW's warning bar (0.6.4):** with the warning at 3 °C or colder, or with "Vehicle key missing": is the bar whole, its bright line too? Once it has gone, BMW's bottom row shows in its place until 20 s are over
+  (*Diagnostics → BMW's warning bar stays*), with nothing of its map. If the bar's line is cut, photograph it.
 - **The lists of the head unit's names (0.6.2):** with M Track showing and the car parked, open *Diagnostics → Car signals → Names* for the first time: it says for a few seconds that it is reading, then
   the names are there, and the cluster stays on without a flicker. *Diagnostics → Car signals → Display* says for how long M Track stood still at most.
 - **A list left open (0.6.2):** leave BMW's station list open for more than a minute (parked): M Track comes back over it. Then open and close it again: M Track should be back within a second.

@@ -551,7 +551,7 @@ class Engine extends EventEmitter {
         if (!Object.keys(k.ids).some((x) => this.ccIds[x])) this.ccKey = null;
     }
     /** How long the window onto BMW's own bar stays open where nothing says that the bar has gone (setting barSec). */
-    _barMs() { return Math.max(1, Math.min(60, Number(this.get('barSec')) || 8)) * 1000; }
+    _barMs() { return Math.max(1, Math.min(60, Number(this.get('barSec')) || 20)) * 1000; }
     /** Whether BMW's bar with the missing key may be on its display: for barSec, and standing for as long as the car lists it as active. */
     _key(now) {
         const k = this.ccKey, sp = this.tele.get('speed'), was = this.keyNow;

@@ -71,11 +71,13 @@ const CAR = {
      * of its bright lip down (`bar`): the overview's, the higher one (measured on a photo: y 588.8 between x 750 and 1170,
      * its ends sloping down to y 601 at x 709 and 1210; "Door open." has its lip 13 px lower). `top` keeps clear of BMW's
      * own speed readout, which ends near x 690 at y 330-380; `bottom` runs from "0" to "0" and down to the panel's foot,
-     * so BMW's bottom row is not cut. (BMW's triangle, at x 1258, y 613, is under the right bracket's "0" and stays
+     * so BMW's bottom row is not cut. Without a door open BMW's bar there is a message's (3 °C or colder, the missing key), with
+     * the lip of "Door open.": the window begins at that one (`msgBar`), because BMW's map goes on down to y 603 and stood
+     * above and in the bar's place once it had gone (a photo). (BMW's triangle, at x 1258, y 613, is under the right bracket's "0" and stays
      * covered; M Track's stands above the lip, `triY`.)
      */
     doorWindow: { top: { x: 716, y: 272, w: 488, h: 196 }, bottom: { x: 694, y: 456, w: 532, h: 264 }, fade: 12,
-        bar: { cx: 960, y: 588, half: 214, triY: 558 } },
+        bar: { cx: 960, y: 588, half: 214, triY: 558 }, msgBar: { cx: 961, y: 602, half: 211 } },
     /** BMW's seat-belt telltale, drawn over the panel */
     belt: [587, 663, 626, 700],
 };

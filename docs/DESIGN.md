@@ -234,26 +234,27 @@ pieces of its bottom line then stood in the two windows. No signal says when the
 
 ## The warning at 3 °C or colder (0.6.0)
 
-BMW's display shows it in its bar under the speed, where "Door open." stands. M Track opens the window of an open door's second row there (`u_msg.x` 5, `CAR.doorWindow.bar`)
+BMW's display shows it in its bar under the speed, where "Door open." stands. M Track opens a window there like that of an open door's second row, but lower (`u_msg.x` 6, `CAR.doorWindow.msgBar`),
 and draws nothing of its own. (0.5.9 drew a bar with a snowflake; it was taken out again.) No message M Track reads is known to say that BMW's warning is there, so the time comes from the
 outside temperature (`mt_frost.js`):
 
 - Due at 3.0 °C or colder with the engine running or the car moving, once; again after 6 °C or more (which also ends it), or after 60 s parked with the engine off.
-- The window is open for `barSec` (8 s, a setting) from then on, not from when M Track shows: before that BMW's display showed it by itself. This bar's own time is not known. If it goes earlier, pieces of BMW's
-  map, the ends of its bottom line and its bottom row show there for the rest: seen on the G21 with the 20 s of 0.6.0 to 0.6.2 (a photo, December 26). 8 s is what BMW's door picture has here, and what a
-  door warning has on another car (docs/RESEARCH.md). No signal says that the bar has gone, and the map's slot does not either: a photo shows the map above BMW's own bar.
+- The window begins at the lip of "Door open." (y 602 in the middle, its ends as in that bar), not at the seat-belt overview's (588): that one comes with an open door. BMW's map goes on down to y 603, fading (a photo of the G21,
+  December 26, straightened on M Track's 14 numerals: mean error 0.2 px), so 0.6.0 to 0.6.3 showed pieces of its roads above the bar's place and in it once the bar had gone.
+- The window is open for `barSec` (20 s, a setting; 8 s in 0.6.3) from then on, not from when M Track shows: before that BMW's display showed it by itself. This bar's own time is not known. If it goes earlier (it does: the same photo), the ends of
+  BMW's bottom line and its bottom row show there for the rest. No signal says that the bar has gone, and the map's slot does not either: a photo shows the map above BMW's own bar.
 - A door has its own view before it. The name of a Check Control message (M Track's bar) waits until the time is over; its triangle stays.
 - The bar's place is taken from "Door open."; how the warning looks on the G21 has not been photographed yet.
 
 ## "Vehicle key missing" (0.6.1)
 
 The car says it when the driver gets out with the engine on: the bar comes as the door closes, where "Door open." was (reported from the G21, December 25; there M Track 0.6.0 gave way to it for 15 s).
-M Track stays and opens the same window as for the cold warning (`u_msg.x` 5), and draws only its triangle in the message's colour.
+M Track stays and opens the same window as for the cold warning (`u_msg.x` 6), and draws only its triangle in the message's colour.
 
-- The window is open until `basicList` reports the message INAKTIV, or for `barSec` (8 s, the cold warning's setting too; 20 s until 0.6.2) where the list does not carry it; on the way never longer than that. If BMW takes its bar away earlier, what is under it shows there.
+- The window is open until `basicList` reports the message INAKTIV, or for `barSec` (20 s, the cold warning's setting too) where the list does not carry it; on the way never longer than that. If BMW takes its bar away earlier, what is under it shows there.
 - `newCCMessage` and `basicList` both say that a message is new, in no known order, and only the first has the name. Standing still, one without a name waits `ccNameMs` (0.25 s) for it.
   Once named, the number is known for the next time. Sent again while the key is still away, the message keeps the number the list has for it (0.6.2).
-- An open door has its own view before it, always with BMW's own bar then, whatever *While a door is open* says. The cold warning has the same bar: whichever BMW shows is seen.
+- An open door has its own view before it, always with BMW's own bar then, whatever *While a door is open* says, and with that view's higher window. The cold warning has the same bar: whichever BMW shows is seen.
 
 ## M Track's own speed-limit sign (0.3.4)
 
