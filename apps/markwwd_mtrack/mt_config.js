@@ -286,7 +286,6 @@ const TIMING = {
     pollBackoffMs: 2000,
     ccHoldMs: 15000,         // a new Check Control message: M Track gives way this long
     ccNameMs: 250,           // standing still, a new message whose name has not come waits this long for it: is it that the key is missing?
-    ccKeyMs: 20000,          // BMW's bar with that one is seen through M Track this long, and standing still until the car says it is over
     ccBaseMs: 10000,         // the first newCCMessage this soon after its provider came is the car's last one read back, not a new one
     ccRereadMs: 5000,        // the same one again this soon after its provider was away: read back too
     msgShowMs: 20000,        // then its name shows in the message bar this long; after that the triangle alone

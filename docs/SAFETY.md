@@ -50,7 +50,7 @@ it should, and never shows numbers it does not have.
   where the build on the head unit could add them (Diagnostics says so); without them an open door is not shown by M
   Track, as before 0.3.3. BMW's telltales stay above everything.
 - **"Vehicle key missing" keeps M Track on, and stays in sight (0.6.1).** The car says so when the driver gets out with the engine on. At up to 5 km/h M Track does not give way to this one
-  message: BMW's own bar with it is seen through the window under the speed until the car says it is over (without that word: for 20 s), and M Track's triangle stands above. It is known
+  message: BMW's own bar with it is seen through the window under the speed until the car says it is over (without that word: for 8 s, a setting), and M Track's triangle stands above. It is known
   by its name alone (`ccKey` in `mt_decode.js`). A message with another name, one whose name does not come within 0.25 s, one above 5 km/h or with the speed unknown, and any other one that comes meanwhile
   have BMW's whole display as before.
 - **Nothing is written to the car.** Every signal is a read-only subscription or getter. There is no coding, no

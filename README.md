@@ -89,7 +89,7 @@ until everything is closed, BMW's whole display, or [M Track's bar alone](screen
 ![BMW's own bar with its warning at 3 °C or colder](screenshots/41-cold-warning.png)
 
 At 3 °C and below BMW's display warns in its bar under the speed. M Track lets BMW's own bar show there, as with an open door (the screenshot uses the
-emulator's stand-in for it), for 20 s: when it gets that cold on the way, or when a drive starts that cold. **Diagnostics → BMW's cold warning stays** sets the time.
+emulator's stand-in for it), for 8 s: when it gets that cold on the way, or when a drive starts that cold. **Diagnostics → BMW's warning bar stays** sets the time.
 
 ### The key left the car
 
@@ -176,7 +176,7 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 219 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 220 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
 npm run shots                                    # 75 scenarios: the decision and what is drawn, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)

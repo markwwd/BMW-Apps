@@ -11,7 +11,7 @@ the parked test below.
 | Area | Emulator / tests | Needs the car |
 |---|---|---|
 | Package build (kit `build.py`, RHMI screens, manifest, signals) | built and parsed; flags match those other installed apps use | the Store's build on the head unit with its own oap-sdk; installation; the tile |
-| Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 219 automated tests on 8.16.2 and 22 | — |
+| Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 220 automated tests on 8.16.2 and 22 | — |
 | cluster-render messages (assets, fonts, effect and text layers, uniforms, values, links, animations) | exact message stream checked against the protocol, layer and asset limits, field ranges, refs and frames as the real service checks them, pixel memory (about 1.4 MB of assets of 16 MB; 60 layers of 64, 61 with the test pattern) | the real service accepting every message (0.9.0+) |
 | Shaders (GLSL ES 1.00) | compiled and drawn in WebGL 1; budgets inside the KOMBI marks (≤ 2 texture reads, ≤ 22 uniform vectors, small fixed loops, under 4,000 tokens) | the KOMBI's GPU compiling them, frame rate, no restarts (cluster-render's loss guard would quarantine) |
 | Text layers (distance-field fonts) | laid out as the service does, drawn in WebGL | the service's own SDF text shader on the KOMBI |
@@ -75,8 +75,11 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.6.2
+## After installing 0.6.3
 
+- **The 4 (0.6.3):** in the gear, the speed and on the rev scale: its middle line ends with the slanted stroke on the left and only just passes the stem on the right.
+- **BMW's warning bar (0.6.3):** with the warning at 3 °C or colder, or with "Vehicle key missing": M Track's row under the speed should be back about when BMW's bar goes, with no pieces of the map there.
+  If pieces still show, set *Diagnostics → BMW's warning bar stays* shorter; if the bar is cut off early, longer. How many seconds fit?
 - **The lists of the head unit's names (0.6.2):** with M Track showing and the car parked, open *Diagnostics → Car signals → Names* for the first time: it says for a few seconds that it is reading, then
   the names are there, and the cluster stays on without a flicker. *Diagnostics → Car signals → Display* says for how long M Track stood still at most.
 - **A list left open (0.6.2):** leave BMW's station list open for more than a minute (parked): M Track comes back over it. Then open and close it again: M Track should be back within a second.
@@ -84,7 +87,7 @@ the cluster. Never change settings while driving.
   Then get back in: does M Track stay on until you drive off? If it still goes away, photograph *Diagnostics → Car signals → Display* right after: it lists each message with its number and
   name, and why M Track hid. Without a name there (only a number), M Track cannot know the message.
 - **BMW's cold warning (0.6.0):** with 3 °C or less outside, start a drive with M Track on: BMW's own bar should show under the speed. Is it whole, with its upper line? How long does it stay, and does
-  BMW's mileage stand in its place before M Track's row is back? *Diagnostics → BMW's cold warning stays* sets the time. If the bar is cut or missing, photograph it (a passenger, or parked), and parked
+  BMW's mileage stand in its place before M Track's row is back? *Diagnostics → BMW's warning bar stays* sets the time. If the bar is cut or missing, photograph it (a passenger, or parked), and parked
   *Diagnostics → Car signals → Display*: it says when M Track opened the window and what BMW's display showed then.
 - **The rev pointers (0.5.9):** calm at a steady speed, and quick enough in a pull and at a gear change? *Appearance → Rev pointers → Quick* is the other choice.
 - **The sign's motion (0.5.9):** when a new limit is read, the figure should grow together with its disc. If it stands still while the disc grows, or is

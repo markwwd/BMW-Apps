@@ -115,6 +115,16 @@ module.exports = {
         assert.strictEqual(trip.texts.setup0.text, '');
         assert.strictEqual(trip.texts.odoValue.text, '23810');
     },
+    'TRACK: the 4 is like BMW\'s: the bar ends with the slanted stroke on the left, and is a short stub right of the stem'() {
+        const g = F.track.glyphs[52], px = F.track.pixels(), cap = F.track.capHeight, at = (x, y) => px[(g[1] + y) * F.track.w + g[0] + x] >= 128;
+        const row = (u) => { const y = Math.round(F.track.sdf + u * cap - 0.5), on = []; for (let x = 0; x < g[2]; x++) if (at(x, y)) on.push(x); return { from: on[0], to: on[on.length - 1], n: on.length }; };
+        const above = row(0.56), bar = row(0.7), stem = row(0.92), top = row(0.1);
+        assert.ok(Math.abs(bar.from - above.from) <= 1, 'the bar sticks out on the left: ' + (above.from - bar.from));
+        assert.ok(bar.to - stem.to >= 3 && bar.to - stem.to <= 7, 'the stub: ' + (bar.to - stem.to));
+        assert.ok(bar.n === bar.to - bar.from + 1 && bar.n <= 60 && Math.abs(top.to - stem.to) <= 1, 'one bar, one stem');
+        const zero = F.track.glyphs[48];
+        assert.deepStrictEqual([g[2], g[3], g[6]], [zero[2], zero[3], zero[6]], 'as wide a cell as the other digits');
+    },
     'TRACK: all numeric cells fit, including three-digit speeds and two-digit gears'() {
         for (let i = 0; i <= 9; i++) {
             const c = V.cells(String(i), 96, 405, 960, 'center').cells[0];

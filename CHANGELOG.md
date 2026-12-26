@@ -1,5 +1,13 @@
 # Changelog
 
+## M Track 0.6.3 (2026-12-26)
+
+- **The 4 like BMW's**, in the gear, the speed and on the rev scale. Its middle line stuck out on both sides. On BMW's M cluster the slanted stroke runs into the line's left end, and right of the
+  stem there is only a short stub: measured in three photos of its rev scale and drawn so, in the stroke weight of the other digits.
+- **BMW's map no longer shows under the speed once BMW's warning bar has gone.** The window onto that bar (the warning at 3 °C or colder, "Vehicle key missing") stayed open for 20 s, longer than the bar.
+  It is 8 s now. The car does not say when the bar goes, so the time is a setting for both: *Diagnostics → BMW's warning bar stays* (3 to 30 s), in place of *BMW's cold warning stays*.
+  While the car's own list says that the key is missing, the window stays open as before.
+
 ## M Track 0.6.2 (2026-12-26)
 
 A second pass through all of the code. Nothing here changes how the cluster looks; the first three were wrong in cases that are not everyday ones.

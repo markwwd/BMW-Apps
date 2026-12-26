@@ -550,11 +550,13 @@ class Engine extends EventEmitter {
         delete k.ids[id];
         if (!Object.keys(k.ids).some((x) => this.ccIds[x])) this.ccKey = null;
     }
-    /** Whether BMW's bar with the missing key may be on its display: T.ccKeyMs, and standing for as long as the car lists it as active. */
+    /** How long the window onto BMW's own bar stays open where nothing says that the bar has gone (setting barSec). */
+    _barMs() { return Math.max(1, Math.min(60, Number(this.get('barSec')) || 8)) * 1000; }
+    /** Whether BMW's bar with the missing key may be on its display: for barSec, and standing for as long as the car lists it as active. */
     _key(now) {
         const k = this.ccKey, sp = this.tele.get('speed'), was = this.keyNow;
         const listed = !!k && !!this.ccIds && Object.keys(k.ids).some((x) => this.ccIds[x]);
-        this.keyNow = !!k && ((now >= k.at && now - k.at < T.ccKeyMs) || (listed && !(num(sp) && sp > T.doorMovingKmh)));
+        this.keyNow = !!k && ((now >= k.at && now - k.at < this._barMs()) || (listed && !(num(sp) && sp > T.doorMovingKmh)));
         if (!this.keyNow) this.ccKey = null;
         if (this.keyNow === was) return;
         if (this.keyNow) this.barAt = now;
@@ -601,12 +603,11 @@ class Engine extends EventEmitter {
         if (!mask && (this.frostNow || this.keyNow) && !this.demo) return { text: '', doors: 0, triangle, view: 'bmwbar', own: this.keyNow ? 'key' : 'cold' };
         return { text, doors: mask, triangle, view };
     }
-    /** BMW's warning that it is 3 °C or colder: its bar is seen through M Track for coldSec (mt_frost.js). */
+    /** BMW's warning that it is 3 °C or colder: its bar is seen through M Track for barSec (mt_frost.js). */
     _frost(now) {
         const t = this.tele, rpm = t.get('rpm'), speed = t.get('speed'), stage = t.get('stage'), was = this.frostNow;
         const running = (num(rpm) && rpm > 0) || (num(speed) && speed > T.parkedKmh);
-        const showMs = Math.max(1, Math.min(60, Number(this.get('coldSec')) || 20)) * 1000;
-        this.frostNow = this.frost.at({ outside: t.get('outside'), running, parked: !running && (stage === 'P' || !stage) }, now, showMs);
+        this.frostNow = this.frost.at({ outside: t.get('outside'), running, parked: !running && (stage === 'P' || !stage) }, now, this._barMs());
         if (this.frostNow === was) return;
         if (this.frostNow) this.barAt = now;
         this._noteSlots(this.frostNow ? t.get('outside') + ' \u00b0C outside: BMW\'s cold warning now, its bar is seen through M Track' : 'the window onto BMW\'s cold warning closes');

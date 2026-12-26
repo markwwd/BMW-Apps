@@ -834,7 +834,7 @@ module.exports = {
         assert.strictEqual(rig().eng.glide.look, FEEL.calm, 'the default');
     },
     'the car\'s key is missing: M Track stays while the car stands, BMW\'s own bar through its window until the key is back'() {
-        const KEY = { cCIdentifer: 57, cCShortName: 'Vehicle key missing', cCColor: 'YELLOW' }, BMW = 5;
+        const KEY = { cCIdentifer: 57, cCShortName: 'Vehicle key missing', cCColor: 'YELLOW' }, BMW = 5, BAR = 8000;
         const on = (id) => [{ ccmId: id, activeState: 'AKTIV' }], off = (id) => [{ ccmId: id, activeState: 'INAKTIV' }];
         const style = (r) => r.eng.out.view.uniforms.bg.u_msg[0], shown = (r) => r.eng.decision.show;
         const start = (st, v) => { const r = rig(st); r.show(v || 0, v ? 'D' : 'P'); r.run(C.TIMING.ccBaseMs, v || 0, v ? 'D' : 'P'); assert.strictEqual(shown(r), true); return r; };
@@ -849,7 +849,7 @@ module.exports = {
             stays(r, 1000, 'order ' + k);
             assert.strictEqual(style(r), BMW); assert.strictEqual(r.eng.previewModel().view.uniforms.bg.u_msg[0], BMW);
             assert.deepStrictEqual(r.eng._message(r.now()), { text: '', doors: 0, triangle: 2, view: 'bmwbar', own: 'key' });
-            stays(r, C.TIMING.ccKeyMs * 3, 'for as long as the key is away'); assert.strictEqual(style(r), BMW);
+            stays(r, BAR * 3, 'for as long as the key is away'); assert.strictEqual(style(r), BMW);
             // the door opens: its own view; then the key is back
             r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 'TUERKONTAKT_OFFEN' })); stays(r, 1000, 'the door again'); assert.strictEqual(style(r), 2);
             r.feed(CCM, 'basicList', off(57)); r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({})); stays(r, 1000, 'back');
@@ -858,16 +858,17 @@ module.exports = {
             assert.ok(/57 "Vehicle key missing"/.test(log) && /bar with it is seen through M Track/.test(log) && /missing key closes/.test(log), log);
         });
         // the list never carries it, or carries it under a number of its own that has no name
-        const a = start(); a.feed(KI2, 'newCCMessage', KEY); stays(a, C.TIMING.ccKeyMs - 500, 'no list'); assert.strictEqual(style(a), BMW);
+        const a = start(); a.feed(KI2, 'newCCMessage', KEY); stays(a, BAR - 500, 'no list'); assert.strictEqual(style(a), BMW);
         stays(a, 1000, 'no list, after its time'); assert.strictEqual(style(a), 0);
+        const a2 = start({ barSec: 4 }); a2.feed(KI2, 'newCCMessage', KEY); stays(a2, 3500, 'the setting'); assert.strictEqual(style(a2), BMW); stays(a2, 1000, 'the setting, after its time'); assert.strictEqual(style(a2), 0);
         [0, 1].forEach((k) => {
             const b = start(), sigs = [() => b.feed(KI2, 'newCCMessage', KEY), () => b.feed(CCM, 'basicList', on(900))];
-            sigs[k](); b.go(100); sigs[1 - k](); stays(b, C.TIMING.ccKeyMs * 2, 'its own number ' + k); assert.strictEqual(style(b), BMW);
+            sigs[k](); b.go(100); sigs[1 - k](); stays(b, BAR * 2, 'its own number ' + k); assert.strictEqual(style(b), BMW);
             b.feed(CCM, 'basicList', off(900)); stays(b, 500, 'over'); assert.strictEqual(style(b), 0);
         });
         // sent again while the key is still away: the list's number for it is not forgotten
         const w = start(); w.feed(KI2, 'newCCMessage', KEY); w.feed(CCM, 'basicList', on(900)); stays(w, 3000, 'first');
-        w.feed(KI2, 'newCCMessage', KEY); stays(w, C.TIMING.ccKeyMs * 2, 'sent again'); assert.strictEqual(style(w), BMW);
+        w.feed(KI2, 'newCCMessage', KEY); stays(w, BAR * 2, 'sent again'); assert.strictEqual(style(w), BMW);
         w.feed(CCM, 'basicList', off(900)); stays(w, 500, 'over after that'); assert.strictEqual(style(w), 0);
         // the key is back soon: the window closes with it, not after its time
         const s = start(); s.feed(KI2, 'newCCMessage', KEY); s.feed(CCM, 'basicList', on(57)); stays(s, 2000, 'soon'); assert.strictEqual(style(s), BMW);
@@ -902,7 +903,7 @@ module.exports = {
         const g = start({ ccGuard: 'active' }); g.feed(KI2, 'newCCMessage', KEY); g.feed(CCM, 'basicList', on(57)); gone(g, 'While any is active');
         const h = start(); h.eng.startDemo(); h.go(10); h.feed(KI2, 'newCCMessage', KEY); gone(h, 'the demo');
         // driving off with it: the window closes after its time
-        const i = start(); i.feed(KI2, 'newCCMessage', KEY); i.feed(CCM, 'basicList', on(57)); i.run(5000, 0, 'P'); i.run(C.TIMING.ccKeyMs, 30, 'D');
+        const i = start(); i.feed(KI2, 'newCCMessage', KEY); i.feed(CCM, 'basicList', on(57)); i.run(5000, 0, 'P'); i.run(8000, 30, 'D');
         assert.deepStrictEqual([i.eng.decision.show, i.eng.out.view.uniforms.bg.u_msg[0]], [true, 0]);
     },
     'the warning at 3 degrees or colder: BMW\'s own bar through its window for a while, nothing drawn; a door first, never in the demo'() {
@@ -916,15 +917,15 @@ module.exports = {
         out(r, 3); r.run(500, 50, 'D'); assert.strictEqual(style(r), BMW);
         assert.strictEqual(r.eng.previewModel().view.uniforms.bg.u_msg[0], BMW);
         assert.strictEqual(Object.keys(r.eng.out.view.texts).filter((k) => r.eng.out.view.texts[k].text).length, texts - 1, 'the driving mode makes room, M Track writes nothing of its own');
-        r.run(19000, 50, 'D'); assert.strictEqual(style(r), BMW, '20 s');
+        r.run(7000, 50, 'D'); assert.strictEqual(style(r), BMW, '8 s');
         r.run(1000, 50, 'D'); assert.strictEqual(style(r), 0, 'its time is over');
         assert.deepStrictEqual(r.eng.tableLog.map((x) => x.text).filter((x) => /warn/.test(x)), ['3 \u00b0C outside: BMW\'s cold warning now, its bar is seen through M Track', 'the window onto BMW\'s cold warning closes'], 'noted for the Display list');
         // how long: a setting
-        const b = rig({ coldSec: 5 });
+        const b = rig({ barSec: 5 });
         out(b, 5); b.show(50, 'D'); out(b, 1); b.run(4500, 50, 'D'); assert.strictEqual(style(b), BMW);
         b.run(1000, 50, 'D'); assert.strictEqual(style(b), 0);
         // it counts from the temperature on, also while BMW's display shows it by itself
-        const f = rig({ coldSec: 5 });
+        const f = rig({ barSec: 5 });
         f.drive(50, 'D'); out(f, 1); f.run(6000, 50, 'D'); f.show(50, 'D'); f.run(200, 50, 'D');
         assert.strictEqual(f.eng.decision.show, true); assert.strictEqual(style(f), 0);
         // an open door has its own view; closed again, BMW's bar is still seen for the rest of the time

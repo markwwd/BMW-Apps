@@ -97,12 +97,24 @@ function trackFace() {
         const dx = abs(x) - w + r, dy = abs(y) - h + r;
         return min(max(dx, dy), 0) + Math.sqrt(max(dx, 0) * max(dx, 0) + max(dy, 0) * max(dy, 0)) - r;
     }
+    /** The distance to a closed outline [x, y, x, y, ...], negative inside. */
+    function outline(p, x, y) {
+        let best = Infinity, inside = false;
+        for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+            const ex = p[j] - p[i], ey = p[j + 1] - p[i + 1], wx = x - p[i], wy = y - p[i + 1];
+            const t = max(0, min(1, (wx * ex + wy * ey) / (ex * ex + ey * ey))), dx = wx - t * ex, dy = wy - t * ey;
+            best = min(best, dx * dx + dy * dy);
+            if ((p[i + 1] > y) !== (p[j + 1] > y) && wx < ex * wy / ey) inside = !inside;
+        }
+        return (inside ? -1 : 1) * Math.sqrt(best);
+    }
+    // The 4 from BMW's own (three photos of the M cluster's rev scale, which agree within 1 %): the slanted stroke runs into
+    // the bar's end, so that the bar shows only as a short stub, right of the stem
+    const FOUR = [-34, 2, -2.5, -28, 27.5, -28, 27.5, 6, 34, 6, 34, 16, 27.5, 16, 27.5, 28, 11.5, 28, 11.5, 16, -34, 16];
+    const FOUR_HOLE = [11.5, -17.5, 6.5, -17.5, -18, 6, 11.5, 6];
     function distance(n, x, y) {
         if (n === 1) return min(box(x - 11, y, 10, 28, 1), box(x, y + 23 - max(0, -x) * 0.057, 21, 5, 1));
-        if (n === 4) {
-            const diag = max(abs(x + 0.99 * y + 11) * 0.71 - 6, -28 - y, y - 10, -35 - x);
-            return min(diag, box(x - 17, y, 8, 28, 1), box(x, y - 11, 35, 5, 1), box(x - 14, y + 23, 8, 5, 1));
-        }
+        if (n === 4) return max(outline(FOUR, x, y), -outline(FOUR_HOLE, x, y));
         if (n === 7) return min(box(x, y + 23, 33, 5, 1), max(abs(x + 0.58 * y - 11) - 8, -24 - y, y - 28, x - 33));
         const bow = 1.5 * (x / 33) * (x / 33);
         const outer = box(x, y, 33, 28 - bow, 4.2);
