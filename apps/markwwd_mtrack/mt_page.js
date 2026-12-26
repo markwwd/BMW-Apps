@@ -17,6 +17,7 @@ const M = require('./mt_modes');
 const Gd = require('./mt_guard');
 const Pv = require('./mt_preview');
 const Probe = require('./mt_probe');
+const { slowly } = require('./mt_steps');
 const { mono } = require('./mt_clock');
 let Targets = [];
 try { Targets = require('./mt_probe_targets'); if (!Array.isArray(Targets)) Targets = []; } catch (e) { Targets = []; }
@@ -69,6 +70,8 @@ class Page {
         this.tab = 'home';
         this.box = null;           // the sheet open over the page
         this.overlay = null;       // { mode, page, title, lines }: what it lists (Diagnostics > Car signals)
+        this.found = null;         // what the head unit's interface list has about them (names()), and whether it is being read
+        this.reading = false;
         this.note = '';
         this.noteAt = 0;
         this.closedAt = -1e9;      // when a box closed last
@@ -383,19 +386,39 @@ class Page {
         if (!this.box && !this.openBox(this.drawOverlay, () => { this.overlay = null; })) this.overlay = null;
         this.kick();
     }
-    /** What the head unit's interface list has about them: read at the first need and kept (it does not change while the app runs). */
+    /**
+     * What the head unit's interface list has about them: read at the first need and kept (it does not change while the app
+     * runs). null while it is being read, a little at a time (it is megabytes); a list that is open then gets it when it is done.
+     */
     names() {
-        if (this.found) return this.found;
+        if (this.found || this.reading) return this.found;
         const sig = this.ctx.signals, log = this.ctx.log;
-        const res = Probe.survey(CH, sig && typeof sig.loadConfig === 'function' ? sig.loadConfig : null);
-        if (!res.ok) { if (log) log.warn('car signals: ' + res.error); return res; }
-        if (log) {
-            log.info('car signals: ' + res.count + ' in ' + res.interfaces + ' interfaces');
-            res.names.forEach((l) => log.info('car signal ' + l));
-            res.types.forEach((l) => log.info('car signal type ' + l));
-            this.live().limiterNames(res, CH).forEach((l) => log.info('car signal ' + l));
-        }
-        return (this.found = res);
+        this.reading = true;
+        const done = this.g('car signals', (res) => {
+            const o = this.overlay;
+            this.found = res;
+            if (o && o.mode === 'limiter') o.lines = null; else if (o && (o.mode === 'names' || o.mode === 'types')) Object.assign(o, this.nameLines(o.mode));
+            if (log && !res.ok) log.warn('car signals: ' + res.error); else if (log) slowly(this._logNames(res)).then(null, (e) => log.warn('car signals: ' + e));
+            this.kick();
+        });
+        const over = (res) => { this.reading = false; done(res); };
+        Probe.survey(CH, sig && typeof sig.loadConfig === 'function' ? sig.loadConfig : null)
+            .then(over, (e) => over({ ok: false, error: 'the interface list cannot be read (' + (e && e.message || e) + ')', names: [], types: [], about: [] }));
+        return null;
+    }
+    /** Hundreds of lines for the app's log: a few at a time too. */
+    * _logNames(res) {
+        const log = this.ctx.log;
+        log.info('car signals: ' + res.count + ' in ' + res.interfaces + ' interfaces');
+        for (const l of res.names.concat(res.types.map((x) => 'type ' + x), this.live().limiterNames(res, CH))) { yield; log.info('car signal ' + l); }
+    }
+    /** The list 'names' or 'types': { title, lines }. */
+    nameLines(mode) {
+        const res = this.names(), none = ['None of this car\'s interface names look related.'];
+        if (!res) return { title: 'Car signals', lines: [Probe.READING] };
+        if (!res.ok) return { title: 'Car signals', lines: [res.error, Probe.CATALOG] };
+        if (mode === 'types') return { title: 'Car signals, types (how the car says each: members and value names)', lines: res.types.length ? res.types : none };
+        return { title: 'Car signals by name (' + res.count + ' in ' + res.interfaces + ' interfaces)', lines: res.names.length ? res.names : none };
     }
     /** The engine's reader of the car's speed-limit signals (one of its own only if the engine did not start). */
     live() {
@@ -407,6 +430,7 @@ class Page {
     carSignals(mode) {
         const log = this.ctx.log, live = this.live();
         const m = mode || (live.targets.length ? 'live' : 'names');
+        if (this.found && !this.found.ok) this.found = null;       // it could not be read: tried again with each opening
         if (m === 'display') { this.list({ mode: m, page: 0 }); return; }
         if (m === 'live' || m === 'history' || m === 'limiter') {
             this.list({ mode: m, page: 0 });
@@ -417,10 +441,7 @@ class Page {
             }
             return;
         }
-        const res = this.names(), none = ['None of this car\'s interface names look related.'];
-        if (!res.ok) this.list({ mode: m, page: 0, title: 'Car signals', lines: [res.error, Probe.CATALOG] });
-        else if (m === 'types') this.list({ mode: m, page: 0, title: 'Car signals, types (how the car says each: members and value names)', lines: res.types.length ? res.types : none });
-        else this.list({ mode: 'names', page: 0, title: 'Car signals by name (' + res.count + ' in ' + res.interfaces + ' interfaces)', lines: res.names.length ? res.names : none });
+        this.list(Object.assign({ mode: m, page: 0 }, this.nameLines(m)));
     }
 
     /* ---------------- tabs ---------------- */
@@ -514,11 +535,12 @@ class Page {
         if (st.cold) cv.text('Cold engine: the shift point follows the cold limit', x + 22, 180, 15, COL.accentHi, { literal: true });
         // a strip of the lights as they are now
         const n = C.SHIFT.perSide, lit = st.shift ? st.shift.lit : 0, sw = (w - 80) / (2 * n);
-        const flash = !!(st.shift && st.shift.flash), mono = this.get('shiftStyle') === 'mono', off = this.get('shiftLights') === false;
+        // (at and past the shift point all of it is red, flashing or, with the flash off, steady)
+        const point = !!(st.shift && st.shift.atPoint), mono = this.get('shiftStyle') === 'mono', off = this.get('shiftLights') === false;
         for (let side = 0; side < 2; side++) for (let i = 0; i < n; i++) {
-            const idx = side ? n - 1 - i : i, on = !off && (flash ? st.shift.on : idx < lit);
+            const idx = side ? n - 1 - i : i, on = !off && (point ? st.shift.on : idx < lit);
             const t = idx / (n - 1);
-            const col = !on ? '#2a2d35' : flash ? COL.red : mono ? '#f2f2f2' : (t < 0.5 ? COL.accent : t < 0.8 ? '#ff6a1a' : COL.red);
+            const col = !on ? '#2a2d35' : point ? COL.red : mono ? '#f2f2f2' : (t < 0.5 ? COL.accent : t < 0.8 ? '#ff6a1a' : COL.red);
             const xx = x + 40 + (side * n + i) * sw + (side ? 12 : 0);
             cv.roundRect(xx, 220, sw - 6, 16, 3, col);
         }

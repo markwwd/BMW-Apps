@@ -204,10 +204,17 @@ module.exports = {
         assert.deepStrictEqual([tri.uniforms.bg.u_msg, tri.texts.mode.text], [[0, 0, 3, 0], 'SPORT']);
         // the car's own words: accents dropped, unknown letters as spaces, a long name smaller so it ends inside the frame
         const long = build(T0, {}, { message: { text: 'Reifendruck pr\u00fcfen: \u00d6lstand \u2013 Stra\u00dfe \u4e2d gesperrt!', doors: 0, triangle: 1 } });
-        assert.strictEqual(long.texts.msg.text, 'Reifendruck prufen: Olstand Strasse gesp');
+        assert.strictEqual(long.texts.msg.text, 'Reifendruck prufen: Olstand Strasse...', 'too long: its first words, and dots');
         assert.ok(F.covers(F.lbl, long.texts.msg.text) && F.covers(F.lbl, 'Door open') && F.covers(F.lbl, 'Check Control message'));
         assert.ok(long.texts.msg.scale < 1 && long.texts.msg.scale >= 0.6);
         assert.ok(F.width(F.lbl, long.texts.msg.text, P.cap, 0.4) * long.texts.msg.scale <= P.room + 0.5, 'inside its room');
+        // whole where it fits, never cut within a word but where one alone is too long, never wider than the bar
+        [['Tyre pressure too low, stop carefully', null], ['i'.repeat(40), null], ['Engine oil level below minimum: top up now', 'Engine oil level below minimum: top...'],
+            ['Reifendruck zu niedrig. Vorsichtig anhalten', 'Reifendruck zu niedrig. Vorsichtig...'], ['Donaudampfschifffahrtsgesellschaftskapitaenspatent', /^Donaudampfschiff[a-z]{12,}\.\.\.$/], ['W'.repeat(80), /^W{20,}\.\.\.$/]].forEach((c) => {
+            const m = build(T0, {}, { message: { text: c[0], doors: 0, triangle: 2 } }).texts.msg;
+            if (c[1] instanceof RegExp) assert.ok(c[1].test(m.text), m.text); else assert.strictEqual(m.text, c[1] || c[0]);
+            assert.ok(m.text.length <= V.TEXT.msg.max && F.width(F.lbl, m.text, P.cap, 0.4) * m.scale <= P.room + 0.5, m.text);
+        });
         // as measured on BMW\'s M cluster: the line between the brackets\' "0"s at their lower half, the triangle above
         // its right end, the car and the text under it in the bottom row; clear of BMW\'s sign, gear letter and belt light
         const m = V.TEXT.msg.rect, SG = C.CAR.signWindow, g = C.CAR.gearWindow, n0 = S.numeralPos(0, -1), zc = Geo.zoomOf('centre');

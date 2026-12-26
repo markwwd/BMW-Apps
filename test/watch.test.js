@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const A = path.join(__dirname, '..', 'apps', 'markwwd_mtrack') + path.sep;
-const P = require(A + 'mt_probe'), M = require(A + 'mt_members'), S = require(A + 'mt_sign');
+const P = require(A + 'mt_probe'), M = require(A + 'mt_members'), S = require(A + 'mt_sign'), Steps = require(A + 'mt_steps');
 
 const DDS = 'de.x.DisplayDataServer', PEDAL = 'de.x.Pedal', TSD = 'de.x.TrafficSignDisplayControl';
 const field = (iface, name) => ({ iface, instance: '1', others: [], fields: { [name]: 'rs' }, events: [] });
@@ -129,16 +129,55 @@ module.exports = {
         assert.deepStrictEqual(M.membersAbout('Loop', types, 0, held).map((m) => m.path), ['list.limiterState']);
         assert.ok(M.membersAbout('T1', types, 0, Object.create(null)).length === 0, 'the others are not looked into');
     },
-    'what the pages show of the head unit\'s list comes from one reading, and the list itself is not kept'() {
+    async 'what the pages show of the head unit\'s list comes from one reading, and the list itself is not kept'() {
         const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mt-survey-')), 'list.json');
         fs.writeFileSync(file, JSON.stringify({ interfaces: { 'de.x.SpeedLimiter': { fields: { statusSpeedLimiter: { dataRef: 'State', getter: { id: 1 } } } } },
             datatypes: { State: { type: 'enum', items: { OFF: 0, ON: 1 } } }, instanceIDs: {} }));
-        const res = P.survey(150, null, file), all = P.find(file), live = new P.Live({ signals: {}, targets: [], log: null });
+        const res = await P.survey(150, null, file), all = P.find(file), live = new P.Live({ signals: {}, targets: [], log: null });
         assert.deepStrictEqual([res.names, res.types, res.count, res.interfaces], [P.grouped(all, 150), P.types(all, 150, null), 1, 1]);
         assert.deepStrictEqual(live.limiterNames(res, 150), live.limiterNames(all, 150));
         assert.ok(live.limiterNames(res, 150).some((l) => /statusSpeedLimiter \(r\) {2}Enum\{OFF=0, ON=1\}/.test(l)));
         assert.ok(!res.datatypes && !res.hits && res.about.every((a) => !a.members));
-        const no = P.survey(150, null, file + '.none');
+        const no = await P.survey(150, null, file + '.none');
         assert.ok(!no.ok && /cannot be read/.test(no.error) && /^! /.test(live.limiterNames(no, 150)[0]));
+        assert.ok(/^> Reading/.test(live.limiterNames(null, 150)[0]), 'while it is being read');
+        fs.writeFileSync(file, '{"interfaces": {"de.x.SpeedLimiter": {');
+        const half = await P.survey(150, null, file);
+        assert.ok(!half.ok && /cannot be read/.test(half.error), 'a list that ends early');
+        fs.writeFileSync(file, '[1]');
+        assert.ok(/another shape/.test((await P.survey(150, null, file)).error));
+    },
+    'the list is parsed entry by entry to the same as in one go, and what is no JSON is refused'() {
+        const all = (text) => Steps.atOnce(Steps.parse(text));
+        const odd = { interfaces: { 'a"b\\': { fields: { 'x}': { d: ['[', ']', '\\"', '{"a":1}'], n: -1.5e3, t: true, f: false, z: null } } }, 'e\u00e9\n': {}, empty: { l: [], o: {}, s: '' } }, datatypes: {}, list: [{ a: [1, [2]] }], text: 'a, "b": {', n: 7, nothing: null };
+        [JSON.stringify(odd), JSON.stringify(odd, null, 2), ' \r\n\t' + JSON.stringify(odd, null, '\t') + '\n ', '{}', ' { } ', '{"a":{}}', '[1, {"a": 2}]', '"x"', '12', JSON.stringify({ a: 1, b: { c: 1 } })].forEach((text) => assert.deepStrictEqual(all(text), JSON.parse(text), text));
+        // cut off anywhere, or with something wrong in it: refused, as JSON.parse does
+        const small = '{"a":{"b":[1,{"c":"d\\"e"}],"f":2},"g":"h"}';
+        for (let i = 0; i < small.length; i++) assert.throws(() => all(small.slice(0, i)), SyntaxError, small.slice(0, i));
+        ['{"a":1}}', '{"a":1} x', '{"a" 1}', '{"a":1,}', '{,"a":1}', '{"a":}', '{"a":{"b":1 "c":2}}', '{a:1}', '{"a":1;"b":2}', '{"a":[1}', '{"a":{"b":tru}}'].forEach((text) => {
+            assert.throws(() => JSON.parse(text), SyntaxError); assert.throws(() => all(text), SyntaxError, text);
+        });
+    },
+    async 'a big list does not hold the app up: what else it has to do goes on while it is read'() {
+        const types = {}, ifaces = {}, file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mt-big-')), 'list.json');
+        for (let i = 0; i < 6000; i++) types['T' + i] = { type: 'struct', members: [0, 1, 2, 3, 4, 5].map((k) => ({ name: 'part' + k + 'Of' + i, dataRef: i > 50 && k < 2 ? 'T' + ((i * 7 + k) % (i - 1)) : 'UInt16' })) };
+        for (let i = 0; i < 500; i++) { const f = {}; for (let k = 0; k < 10; k++) f['status' + k + 'X' + i] = { dataRef: 'T' + ((i * 13 + k) % 6000), getter: { id: 1 } }; ifaces['de.x.I' + i] = { fields: f }; }
+        ifaces['de.x.SpeedLimiter'] = { fields: { statusSpeedLimiter: { dataRef: 'UInt8', getter: { id: 1 } } } };
+        fs.writeFileSync(file, JSON.stringify({ interfaces: ifaces, datatypes: types, instanceIDs: {} }));
+        // (counted: how often it lets the app's own work in between)
+        const real = global.setTimeout;
+        let turns = 0, res;
+        global.setTimeout = function (fn, ms) { turns++; return real.apply(this, arguments); };
+        try { res = await P.survey(150, null, file); } finally { global.setTimeout = real; }
+        assert.deepStrictEqual([res.ok, res.interfaces, res.names[0]], [true, 501, '> de.x.SpeedLimiter']);
+        assert.deepStrictEqual(res.names, P.grouped(P.find(file), 150), 'the same as in one go');
+        assert.ok(turns >= 2, turns + ' turns');
+        // in slices of the time it is given, and what goes wrong in it comes out
+        let n = 0; turns = 0;
+        const t = setInterval(() => { turns++; }, 1);
+        assert.strictEqual(await Steps.slowly((function* () { for (let i = 0; i < 20; i++) { n++; yield; } return 'end'; }()), 0, 3), 'end');
+        clearInterval(t);
+        assert.ok(n === 20 && turns >= 5, 'one piece at a time: ' + turns);
+        await Steps.slowly((function* () { yield; throw new Error('wrong'); }())).then(() => assert.fail('not refused'), (e) => assert.strictEqual(e.message, 'wrong'));
     },
 };

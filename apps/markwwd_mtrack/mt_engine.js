@@ -119,7 +119,7 @@ class Engine extends EventEmitter {
         this.loopAt = null;
         this.nightNow = null; this.nightNext = null;   // the car's day or night as M Track follows it, and a new one with since when
         this.tableQuiet = null;    // the contents that were there while M Track showed, and ...
-        this.tableRest = {};       // ... those reported for longer than a list stays open: no reason to wait
+        this.tableRest = {};       // ... those reported for longer than a list stays open: no reason to wait, until they are gone (_rested)
         this.slotAskAt = -1e12; this.slotWatch = -1e12; this.slotQuietAt = null;
         this.lastMode = undefined;
         this.shownAt = null;       // since when M Track shows
@@ -475,7 +475,8 @@ class Engine extends EventEmitter {
     }
     /**
      * A provider that has gone sends no more: what it said last is dropped after goneMs, a dash instead of an old gear or
-     * temperature. Not the Check Control's (a warning is over when the car says so) and not which engine the car has.
+     * temperature. A last value that was still on its way counts from when it came; one that goes on sending is there, whatever
+     * the binding says. Not the Check Control's (a warning is over when the car says so) and not which engine the car has.
      */
     _providers(now) {
         Object.keys(this.sig.subs).forEach((i) => {
@@ -483,7 +484,8 @@ class Engine extends EventEmitter {
             if (this.sig.up(i)) { this.goneProv[i] = { at: null, dropped: false }; return; }
             if (!g || g.dropped) return;                 // never seen there (the binding may not say), or done
             if (g.at === null) g.at = now;
-            if (now - g.at < T.goneMs || this.heardAt[i] > g.at + T.gapHoldMs || i === Sg.CC_IFACE || i === Sg.KI_IFACE) return;
+            const heard = Math.max(g.at, this.heardAt[i] || 0);
+            if (now - heard < T.goneMs || heard > g.at + T.goneMs || i === Sg.CC_IFACE || i === Sg.KI_IFACE) return;
             g.dropped = true;
             const keys = this.tele.drop(i, ['engine']);
             if (keys.some((k) => k === 'doors')) { this.doorState = null; this.doorNames = ''; }
@@ -535,7 +537,8 @@ class Engine extends EventEmitter {
         if (!key && !other && now >= w.at && now - w.at < T.ccNameMs) return;
         this.ccWait = null;
         if (key) {
-            this.ccKey = { at: now, ids: {} };
+            // (sent again while the key is still away: the number the car's list has for it stays known)
+            this.ccKey = { at: now, ids: Object.assign({}, this.ccKey && this.ccKey.ids) };
             w.ids.forEach((id) => { if (!another(id)) this.ccKey.ids[id] = true; });
         }
         if (other || !key) this._ccGive(now);
@@ -671,13 +674,14 @@ class Engine extends EventEmitter {
     _gearProg() { this.tele.set('gearProg', [this.progRaw, this.dataGear].filter((x) => x !== null).join(', ') || null); }
     _dataGear(n) { this.dataGear = n; this.tele.from = null; this._gearProg(); }
 
-    _bcClick() {
+    /** A press of the BC button (test: from the pages). M Track's page turns only while M Track shows: else it is BMW's own BC the driver pages. */
+    _bcClick(test) {
         const mode = this.get('bcMode') || 'mtrack', now = this.now();
         this.lastBc = now;
         if (mode === 'peek') {
             this.peek.press(now, Math.max(3, Math.min(60, Number(this.get('bcPeekSec')) || 10)) * 1000);
             this.log.info('BC button: BMW display for ' + Math.round(this.peek.left(now) / 1000) + ' s');
-        } else if (mode === 'mtrack') {
+        } else if (mode === 'mtrack' && (test || this.decision.show)) {
             this.log.info('BC button: page ' + this.pages.next());
         }
     }
@@ -786,7 +790,7 @@ class Engine extends EventEmitter {
             if (l) {
                 a.list = l; a.open = true; a.goneAt = null;
                 if (now - a.from < T.listMaxMs) this.heldUntil = now + T.heldBackoffMs;
-                else { this.tableRest[Slots.key(l.slot, l.id)] = true; a.open = false; }
+                else { this.tableRest[Slots.key(l.slot, l.id)] = { goneAt: null }; a.open = false; }
             } else if (a.open) {
                 if (a.goneAt === null) a.goneAt = now;
                 else if (now - a.goneAt >= T.listGoneMs) { a.open = false; this.heldUntil = null; this.sup.ready(now); }
@@ -814,7 +818,21 @@ class Engine extends EventEmitter {
         }
         const diff = Slots.changes(this.table, t), first = !this.table;
         this.table = t;
+        this._rested(t, this.now());
         if (!first) diff.forEach((d) => this._noteSlots(d));
+    }
+    /**
+     * What was reported for longer than a list stays open is not waited for, until it has been seen gone: it was a list after
+     * all, left open, and the next time it is waited for again. (While M Track shows, one look says so: the panel has its place.)
+     */
+    _rested(table, now) {
+        const there = Slots.mapped(table), showing = !this.away && this.out.shown;
+        Object.keys(this.tableRest).forEach((k) => {
+            const r = this.tableRest[k];
+            if (there[k]) r.goneAt = null;
+            else if (r.goneAt === null && !showing) r.goneAt = now;
+            else if (showing || now - r.goneAt >= T.listGoneMs) delete this.tableRest[k];
+        });
     }
     _noteSlots(text) {
         this.tableLog.push({ at: this._clock(new Date()), text });
@@ -1001,7 +1019,7 @@ class Engine extends EventEmitter {
         this._tick();
         return '';
     }
-    simulateBc() { this._bcClick(); this._tick(); }
+    simulateBc() { this._bcClick(true); this._tick(); }
     /**
      * Parked check of the watchdog on this car: stops re-arming for 4 s. A KOMBI that plays renderer animations
      * fades the gear, speed and blades out about one and a half seconds later and the texts within about 3.5 s, and shows

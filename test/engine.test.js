@@ -19,7 +19,7 @@ const quiet = { info() {}, warn() {}, error() {}, debug() {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2', CDS = 'de.bmw.infotainment.vehicle.CDS', FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const VI = 'de.bmw.infrastructure.VehicleInformation', CCM = 'de.bmw.infotainment.checkcontrol.CheckControlMaster';
-const KI2 = 'de.bmw.infotainment.KombiInterface_2', DOORS = 'de.bmw.body.DoorsWindowsRoofMirrors';
+const KI2 = 'de.bmw.infotainment.KombiInterface_2', DOORS = 'de.bmw.body.DoorsWindowsRoofMirrors', ENV = 'de.bmw.infrastructure.EnvironmentalInformation';
 /** The door switches as the car sends them: all closed but those given ({ DRD: ..., PSD, DRDR, PSDR }). */
 const door = (open) => { const v = {}; ['DRD', 'PSD', 'DRDR', 'PSDR'].forEach((k) => { v['statusDoorSwitch' + k] = open[k] !== undefined ? open[k] : 'TUERKONTAKT_GESCHLOSSEN'; }); return v; };
 
@@ -182,6 +182,32 @@ module.exports = {
         q.take(['slot 0x201 status 2: 0x1000341 class 0 map 1'].concat(FREE));
         q.run(20000, 52, 'D');
         assert.strictEqual(q.out.shown, false, 'one that came only later is not known: waited for');
+    },
+    'a list left open for more than a minute: once it is gone, the next one is waited for again as ever'() {
+        const back = (r) => { let ms = 0; while (!r.out.shown && ms < 30000) { r.run(100, 52, 'D'); ms += 100; } return ms; };
+        const max = C.TIMING.listMaxMs + C.TIMING.heldBackoffMs + C.TIMING.showHoldMs + 500;
+        const again = (r, what) => {
+            r.run(3000, 52, 'D');
+            assert.deepStrictEqual(r.eng.tableRest, {}, what);
+            r.take(LIST); r.run(30000, 52, 'D');
+            assert.deepStrictEqual([r.eng.decision.reason, r.out.shown], ['held', false], what + ': still open after 30 s, not pushed away');
+            r.out.content = FREE;
+            const ms = back(r); assert.ok(ms <= 800, what + ': back after ' + ms + ' ms');
+        };
+        // M Track takes the panel back and the list goes with it
+        const a = slotRig(); a.take(LIST); a.run(max, 52, 'D');
+        assert.strictEqual(a.out.shown, true, 'the limit itself stays');
+        a.out.content = FREE; again(a, 'pushed away');
+        // it closes by itself in the last seconds before that
+        const b = slotRig(); b.take(LIST); b.run(C.TIMING.listMaxMs + 3000, 52, 'D');
+        assert.strictEqual(Object.keys(b.eng.tableRest).length, 1); assert.strictEqual(b.out.shown, false);
+        b.out.content = FREE; b.run(C.TIMING.listGoneMs + 3 * C.TIMING.slotPollMs, 52, 'D');
+        assert.deepStrictEqual(b.eng.tableRest, {}, 'gone for a moment');
+        b.run(C.TIMING.heldBackoffMs + 2000, 52, 'D'); again(b, 'closed');
+        // missing from one answer only: still there
+        const c = slotRig(); c.take(LIST); c.run(C.TIMING.listMaxMs + 2000, 52, 'D');
+        c.eng._rested(Slots.parse('slot 0x202 status 1: 0x1000351 class 512 map 0'), c.now()); c.run(1000, 52, 'D');
+        assert.strictEqual(Object.keys(c.eng.tableRest).length, 1);
     },
     'M Track off for another reason while the list is open: that reason counts, and nothing is asked for after it'() {
         const r = slotRig();
@@ -839,6 +865,10 @@ module.exports = {
             sigs[k](); b.go(100); sigs[1 - k](); stays(b, C.TIMING.ccKeyMs * 2, 'its own number ' + k); assert.strictEqual(style(b), BMW);
             b.feed(CCM, 'basicList', off(900)); stays(b, 500, 'over'); assert.strictEqual(style(b), 0);
         });
+        // sent again while the key is still away: the list's number for it is not forgotten
+        const w = start(); w.feed(KI2, 'newCCMessage', KEY); w.feed(CCM, 'basicList', on(900)); stays(w, 3000, 'first');
+        w.feed(KI2, 'newCCMessage', KEY); stays(w, C.TIMING.ccKeyMs * 2, 'sent again'); assert.strictEqual(style(w), BMW);
+        w.feed(CCM, 'basicList', off(900)); stays(w, 500, 'over after that'); assert.strictEqual(style(w), 0);
         // the key is back soon: the window closes with it, not after its time
         const s = start(); s.feed(KI2, 'newCCMessage', KEY); s.feed(CCM, 'basicList', on(57)); stays(s, 2000, 'soon'); assert.strictEqual(style(s), BMW);
         s.feed(CCM, 'basicList', off(57)); stays(s, 300, 'back soon'); assert.strictEqual(style(s), 0);
@@ -1405,6 +1435,24 @@ module.exports = {
             assert.ok(mono() >= a);
         } finally { Date.now = real; }
     },
+    'the BC button turns M Track\'s page only while M Track shows; the pages\' own test press always does'() {
+        const LIGHT = 'de.bmw.body.Light', r = rig(), page = () => r.eng.status().bc.page;
+        const press = () => { r.feed(LIGHT, 'IndicatorSteeringColumn', { operationColumnStalks: 0x40 }); r.go(100); r.feed(LIGHT, 'IndicatorSteeringColumn', { operationColumnStalks: 0 }); r.run(C.TIMING.bcDebounceMs + 200, 52, 'D'); };
+        r.feed(LIGHT, 'IndicatorSteeringColumn', { operationColumnStalks: 0 });
+        r.show();
+        const first = page(); press();
+        const second = page(); assert.notStrictEqual(second, first);
+        // COMFORT: BMW's own cluster, and its own BC that the button pages, by both signals
+        r.feed(FES, 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: 4 }); r.run(1000, 52, 'D');
+        assert.strictEqual(r.eng.decision.show, false);
+        press(); r.feed('de.bmw.infotainment.KombiIF', 'statusKombiSelection', { statusActivationInstrumentPackBC: 1 }); r.run(1000, 52, 'D');
+        r.feed('de.bmw.infotainment.KombiIF', 'statusKombiSelection', { statusActivationInstrumentPackBC: 2 }); r.run(1000, 52, 'D');
+        assert.strictEqual(page(), second);
+        assert.ok(r.eng.status().bc.clicks >= 3, 'still counted for Diagnostics');
+        r.eng.simulateBc(); const third = page(); assert.notStrictEqual(third, second);
+        r.feed(FES, 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: 2 }); r.run(3000, 52, 'D');
+        assert.deepStrictEqual([r.eng.decision.show, page()], [true, third], 'M Track is back with the page it had');
+    },
     async 'what a provider said last is dropped once it has gone: dashes, not an old gear, tyre pressure or temperature'() {
         const r = await carRig({ leftBlock: 'tyres' }), e = r.eng;
         r.set.val = { statusTyrePressure: tyres('actualValuePressureTyre', 24), statusTargetTyrePressure: tyres('targetPressureTyre', 24), statusTyreTemperature: tyres('actualValueTemperatureTyre', 65) };
@@ -1437,6 +1485,15 @@ module.exports = {
         await r.driveAsync(C.TIMING.goneMs + 300, 52);
         assert.deepStrictEqual([e._message(r.now()).doors, e.tele.get('ccCount')], [0, 1]);
         assert.strictEqual(e.tele.get('engine'), engine, 'which engine it has does not change');
+        // a last value that was still on its way when its provider went does not keep it for ever
+        for (const late of [300, 800, 2500]) {
+            r.subs[ENV].available = true; r.feed(ENV, 'ExteriorTemperature', { temperatureExterior: 90 }); await r.driveAsync(300, 52);
+            r.subs[ENV].available = false; await r.driveAsync(late, 52);
+            r.feed(ENV, 'ExteriorTemperature', { temperatureExterior: 91 }); await r.driveAsync(C.TIMING.goneMs - 500, 52);
+            assert.strictEqual(e.tele.get('outside'), 5.5, 'its time counts from then: ' + late);
+            await r.driveAsync(1000, 52);
+            assert.strictEqual(e.tele.get('outside'), null, 'one late value: ' + late);
+        }
         // a binding that says "gone" while values keep coming is not believed
         r.subs[VI].available = false;
         await r.driveAsync(500, 52);

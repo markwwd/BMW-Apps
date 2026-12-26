@@ -162,6 +162,16 @@ function plain(s) {
     return x.replace(/\u00df/g, 'ss').replace(/[^\x20-\x7e]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+/** A message's name as the bar has room for it (P.message.room at 0.6 of its size, the layer's letters): whole, else its first words and dots. */
+function shorten(s) {
+    const fits = (x) => x.length <= TEXT.msg.max && F.width(F.lbl, x, P.message.cap, 0.4) * 0.6 <= P.message.room;
+    if (fits(s)) return s;
+    let n = Math.min(s.length, TEXT.msg.max) - 1;
+    while (n > 1 && !fits(s.slice(0, n) + '...')) n--;
+    const at = s.lastIndexOf(' ', n);
+    return s.slice(0, at > n * 0.6 ? at : n).replace(/[\s.,;:-]+$/, '') + '...';
+}
+
 function palette(get) { return C.PALETTES[get('palette')] || C.PALETTES.track; }
 const rgba = (c, k) => [clamp(c[0] * k, 0, 1), clamp(c[1] * k, 0, 1), clamp(c[2] * k, 0, 1), 1];
 
@@ -365,7 +375,7 @@ function build(input) {
     // the message bar, as the M cluster's: an open door, or a Check Control message's own name (plain letters, made
     // to fit), under the bar's line in the bottom row, where the mode stands otherwise; the triangle beside "0"
     // (with a door open, the notice's own caption)
-    const msgText = doorStyle ? '' : plain(im.text || '').slice(0, 40);
+    const msgText = doorStyle ? '' : shorten(plain(im.text || ''));
     const msgW = F.width(F.lbl, msgText, P.message.cap, 0.4);
     TX.msg = { text: msgText, color: value, scale: msgW > P.message.room ? Math.max(0.6, Math.floor(P.message.room / msgW * 100) / 100) : 1 };
     const tri = doorView && !notice ? 0 : (im.triangle || 0);

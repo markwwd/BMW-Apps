@@ -1,5 +1,19 @@
 # Changelog
 
+## M Track 0.6.2 (2026-12-26)
+
+A second pass through all of the code. Nothing here changes how the cluster looks; the first three were wrong in cases that are not everyday ones.
+
+- **A list left open for more than a minute** no longer spoils the rest of the drive. M Track takes the display back after 60 s, as before, but then it did not know that list any more:
+  it came back 9 s after the list closed instead of half a second, and pushed an open one away after 11 s. Now it is waited for again as soon as it has been seen closed.
+- **BMW's "Vehicle key missing" bar stays when the car sends the message again.** On a car whose list has another number for it than the message itself, the window closed 20 s after the second one.
+- **An old value no longer stays when its part of the car has gone silent.** One last value that came just after that kept it for ever. Now it turns into a dash 3 s after the last one.
+- The BC button turns M Track's page only while M Track shows. In COMFORT it pages BMW's own BC, and M Track was back with another page.
+- A Check Control message with a long name (more than 40 letters) ends after a whole word, with dots.
+- *Diagnostics → Car signals → Names, Types* and *Limiter* read the head unit's interface list a little at a time. Until it is done they say so; M Track's own drawing goes on meanwhile. With a made-up
+  list of 7 MB the longest hold-up is 23 ms instead of 308 ms (measured on a PC, Node 8.16.2).
+- *Shift lights*: with the flash off, the small strip on the page is all red at the shift point too, as the cluster is.
+
 ## M Track 0.6.1 (2026-12-25)
 
 - **M Track stays when the car says "Vehicle key missing".** That comes when the driver gets out with the engine on and closes the door. It is a Check Control message, and M Track

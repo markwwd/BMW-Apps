@@ -9,11 +9,14 @@
  *
  *   about(name)                  whether a name is about the limiter or the cruise control
  *   membersAbout(ref, datatypes, max, held) -> the paths in a type of the head unit's interface list whose names are
- *   holding(datatypes)           -> held: the types in which such a name stands at all (the others need no look inside)
+ *   holding(datatypes)           -> held: the types in which such a name stands at all (the others need no look inside);
+ *                                holdingSteps(datatypes): the same as steps (mt_steps.js)
  *   flat(value)                  -> [[path, text]] of a value, without counters and checksums
  *   const c = new Changes(hist, often); c.feed(value, at, sp)   hist: [{ at, sp, text, p }], the seldom ones only;
  *                                often: { path: true } of the measurements found so far, kept from drive to drive
  */
+const { atOnce } = require('./mt_steps');
+
 const ABOUT = /limiter|cruise|tempomat|limit.?assist|(request|target|desired|wunsch|soll|(^|[^f])set)(ed)?_?(speed|geschwindigkeit)|speed_?(target|setpoint|request)|longitudinal(?!.*(accel|beschl))|laengs(?!.*beschl)/i;
 /** The assistants' short names as a word of a camelCase name: "dispSLDStatus", not "GRAPH", "LIMIT" or "ACCompressor". */
 const ABOUT_WORD = /(^|[a-z0-9_])(SLD|SLA|LIM|FGR|GRA|XCC|ACC|DCC|HDC)(?=[A-Z][a-z]|[_\d]|$)|^(sld|sla|lim|fgr|xcc|acc|dcc|hdc)(?=[A-Z_\d]|$)/;
@@ -26,21 +29,23 @@ const aboutPath = (path) => String(path).split('.').some(about);
  * from every signal goes through the same few hundred types again and again (seconds on the head unit, whose list has
  * thousands of signals).
  */
-function holding(datatypes) {
+const holding = (datatypes) => atOnce(holdingSteps(datatypes));
+function* holdingSteps(datatypes) {
     const users = Object.create(null), held = Object.create(null), queue = [], seen = Object.create(null);
     const says = (name) => (seen[name] === undefined ? (seen[name] = about(name)) : seen[name]);
     const hold = (t) => { if (!held[t]) { held[t] = true; queue.push(t); } };
     const uses = (r, t) => { if (typeof r === 'string') (users[r] || (users[r] = [])).push(t); };
-    Object.keys(datatypes).forEach((t) => {
+    for (const t of Object.keys(datatypes)) {
+        yield;
         const d = datatypes[t];
-        if (!d || typeof d !== 'object') return;
+        if (!d || typeof d !== 'object') continue;
         (Array.isArray(d.members) ? d.members : []).forEach((m) => {
             if (!m || typeof m.name !== 'string') return;
             if (says(m.name)) hold(t); else uses(m.dataRef, t);
         });
         [d.extends, d.dataRef, d.elementDataRef, d.valueDataRef].forEach((r) => uses(r, t));
-    });
-    while (queue.length) (users[queue.pop()] || []).forEach(hold);
+    }
+    while (queue.length) { yield; (users[queue.pop()] || []).forEach(hold); }
     return held;
 }
 
@@ -125,4 +130,4 @@ class Changes {
     }
 }
 
-module.exports = { about, aboutPath, holding, membersAbout, flat, Changes, OFTEN, KEEP };
+module.exports = { about, aboutPath, holding, holdingSteps, membersAbout, flat, Changes, OFTEN, KEEP };

@@ -233,8 +233,19 @@ const tests = {
             let pages = 0;
             const draw = S.page.draw;
             S.page.draw = function () { pages++; return draw.apply(this, arguments); };
+            let letGo; const gate = new Promise((r) => { letGo = r; }), direct = Probe.survey;
+            Probe.survey = (w, load) => gate.then(() => direct(w, load));
             await S.press();
             const modes = ['live', 'history', 'limiter', 'display', 'types', 'names'];
+            // until the list is read, a little at a time, the open list says so; then it has what was found
+            const sees = () => texts(S, () => { S.page.box.draw(new Recorder(1600, 520, {})); }).map((t) => t.s).join('\n');
+            S.turn(4 - S.d.sheet.at); await S.press();
+            assert.ok(/Reading the head unit's interface list/.test(sees()) && !/limiterState/.test(sees()), sees());
+            S.turn(5 - S.d.sheet.at); await S.press();
+            assert.ok(/Reading the head unit's interface list/.test(sees()), sees());
+            letGo();
+            for (let i = 0; i < 200 && !S.page.found; i++) await sleep(5);
+            assert.ok(/1 in 1 interfaces/.test(sees()) && /SpeedLimiter/.test(sees()), 'the list that is open gets it: ' + sees());
             for (const i of [2, 4, 5, 2, 4, 5, 3, 1, 0]) {
                 S.turn(i - S.d.sheet.at);
                 await S.press();
@@ -245,6 +256,16 @@ const tests = {
                 if (i === 2 && eng.probe && eng.probe.targets.length) assert.ok(/statusSpeedLimiter/.test(seen), seen);
             }
             assert.strictEqual(reads, 1);
+            // one that cannot be read says so, and is tried again when a list is opened
+            S.page.found = null; Probe.survey = (w, load) => { reads++; return survey(w, load, file + '.none'); };
+            for (let k = 0; k < 2; k++) {
+                S.page.carSignals('names');
+                for (let i = 0; i < 200 && !(S.page.found && !S.page.found.ok); i++) await sleep(5);
+                assert.ok(/cannot be read \(ENOENT\)/.test(sees()), sees());
+            }
+            assert.strictEqual(reads, 3);
+            assert.ok(S.logs.length === 2 && S.logs.every((l) => /cannot be read/.test(l)), S.logs.join('\n')); S.logs.length = 0;
+            S.page.carSignals('live');
             pages = 0;
             for (let i = 0; i < 10; i++) S.d._paintSheet();
             S.draw();
@@ -253,6 +274,25 @@ const tests = {
             assert.ok(!S.d.sheet && !S.page.overlay && S.ui.closed === 0 && on(S, 'btn:dsig'));
             assert.deepStrictEqual(S.logs, []);
         } finally { Probe.survey = survey; S.stop(); }
+    },
+    'Shift lights: the strip is all red at the shift point, with the flash on in its lit half, with the flash off steadily'() {
+        const S = screen(), eng = engine(S.s), st = eng.status(), P = Recorder.prototype, was = P.roundRect;
+        const strip = (shift) => {
+            eng.status = () => Object.assign({}, st, { shift: Object.assign({ point: 4400 }, shift) });
+            const cols = [];
+            P.roundRect = function (x, y, w, h, r, c) { if (y === 220 && h === 16) cols.push(c); return was.apply(this, arguments); };
+            try { S.draw(); } finally { P.roundRect = was; }
+            return cols;
+        };
+        S.page.attach(eng);
+        S.page.goTab('shift');
+        const lit = strip({ lit: 10, atPoint: true, flash: true, on: true }), n = lit.length;
+        assert.ok(n >= 10 && lit.every((c) => c === lit[0]) && lit[0] !== '#2a2d35', lit.join(' '));
+        assert.ok(strip({ lit: 10, atPoint: true, flash: true, on: false }).every((c) => c === '#2a2d35'), 'the dark half');
+        assert.deepStrictEqual(strip({ lit: 10, atPoint: true, flash: false, on: true }), lit, 'the flash off');
+        const some = strip({ lit: 3, atPoint: false, flash: false, on: true });
+        assert.ok(some.filter((c) => c !== '#2a2d35').length === 6 && some.indexOf(lit[0]) < 0, some.join(' '));
+        S.stop();
     },
     'long lines on the pages get smaller before they are cut'() {
         const S = screen(), eng = engine(S.s);

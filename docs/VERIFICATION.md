@@ -11,7 +11,7 @@ the parked test below.
 | Area | Emulator / tests | Needs the car |
 |---|---|---|
 | Package build (kit `build.py`, RHMI screens, manifest, signals) | built and parsed; flags match those other installed apps use | the Store's build on the head unit with its own oap-sdk; installation; the tile |
-| Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 214 automated tests on 8.16.2 and 22 | — |
+| Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 219 automated tests on 8.16.2 and 22 | — |
 | cluster-render messages (assets, fonts, effect and text layers, uniforms, values, links, animations) | exact message stream checked against the protocol, layer and asset limits, field ranges, refs and frames as the real service checks them, pixel memory (about 1.4 MB of assets of 16 MB; 60 layers of 64, 61 with the test pattern) | the real service accepting every message (0.9.0+) |
 | Shaders (GLSL ES 1.00) | compiled and drawn in WebGL 1; budgets inside the KOMBI marks (≤ 2 texture reads, ≤ 22 uniform vectors, small fixed loops, under 4,000 tokens) | the KOMBI's GPU compiling them, frame rate, no restarts (cluster-render's loss guard would quarantine) |
 | Text layers (distance-field fonts) | laid out as the service does, drawn in WebGL | the service's own SDF text shader on the KOMBI |
@@ -75,8 +75,11 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.6.1
+## After installing 0.6.2
 
+- **The lists of the head unit's names (0.6.2):** with M Track showing and the car parked, open *Diagnostics → Car signals → Names* for the first time: it says for a few seconds that it is reading, then
+  the names are there, and the cluster stays on without a flicker. *Diagnostics → Car signals → Display* says for how long M Track stood still at most.
+- **A list left open (0.6.2):** leave BMW's station list open for more than a minute (parked): M Track comes back over it. Then open and close it again: M Track should be back within a second.
 - **"Vehicle key missing" (0.6.1):** parked in P with the engine on and M Track showing, get out with the key and close the door: M Track should stay, with BMW's own bar under the speed. Is the bar whole? How long does it stay?
   Then get back in: does M Track stay on until you drive off? If it still goes away, photograph *Diagnostics → Car signals → Display* right after: it lists each message with its number and
   name, and why M Track hid. Without a name there (only a number), M Track cannot know the message.

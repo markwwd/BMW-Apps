@@ -162,8 +162,8 @@ at x 188 and 685, y 987 of the photo, 1.16 panel px per photo px between them):
 | the car in plan view, the open door swung out from its hinge | centre (265, 1038), 47 high | centre (756, 681), 54 high |
 | the message, centred under the line | centre y 1030 | centre x 960, baseline 683, capitals 20 px |
 
-- The text is on the label face, at most 340 px wide (a longer name is drawn smaller, down to 60 %; past 40 letters
-  it is cut). The car's own names are made plain first: accents dropped, ß as ss, anything the face lacks as a space.
+- The text is on the label face, at most 340 px wide (a longer name is drawn smaller, down to 60 %; one that
+  is too long for that, or has more than 40 letters, ends after a whole word with three dots). The car's own names are made plain first: accents dropped, ß as ss, anything the face lacks as a space.
 - The car is a 28 × 54 outline in the panel art; the shader adds a stroke per open door from its hinge, out and back.
 - The triangle is white with a door open, amber while a Check Control message is active, red for a red message. It
   shows without the line once a message's name has had its 20 s.
@@ -249,7 +249,7 @@ M Track stays and opens the same window as for the cold warning (`u_msg.x` 5), a
 
 - The window is open until `basicList` reports the message INAKTIV, or for `ccKeyMs` (20 s) where the list does not carry it; on the way never longer than those 20 s. If BMW takes its bar away earlier, its mileage shows there.
 - `newCCMessage` and `basicList` both say that a message is new, in no known order, and only the first has the name. Standing still, one without a name waits `ccNameMs` (0.25 s) for it.
-  Once named, the number is known for the next time.
+  Once named, the number is known for the next time. Sent again while the key is still away, the message keeps the number the list has for it (0.6.2).
 - An open door has its own view before it, always with BMW's own bar then, whatever *While a door is open* says. The cold warning has the same bar: whichever BMW shows is seen.
 
 ## M Track's own speed-limit sign (0.3.4)

@@ -13,14 +13,16 @@
  *   find(file) -> { ok, error, interfaces, hits: [{ iface, name, kind, access, strong, instances, via }] }   (strong
  *                 first; via: found by what is in its type, not by its name: the member that says it)
  *   grouped(res, width) -> lines: each interface's full name, then its members
- *   survey(width, loadConfig, file) -> all of that for the pages, from one reading of the file (it is big: megabytes)
+ *   survey(width, loadConfig, file) -> a promise of all of that for the pages, from one reading of the file (it is big: megabytes),
+ *                 a little at a time (mt_steps.js): M Track goes on meanwhile
  *   new Live({ signals, targets, log }): start() / stop() / lines(width) -> each signal's latest value as it came,
  *                 limit(now) -> the limit M Track may draw, limiter(now) -> the limiter's state, cruise(now) -> the cruise control's, providers(width) -> which of them this car has,
  *                 limiterLines(width), limiterNames(res, width) -> all that may say the limiter's state: values, changes; names
  */
 const fs = require('fs');
 const { Sign, Limiter, Cruise, bare } = require('./mt_sign');
-const { about, aboutPath, holding, membersAbout, flat, Changes, KEEP } = require('./mt_members');
+const { about, aboutPath, holdingSteps, membersAbout, flat, Changes, KEEP } = require('./mt_members');
+const { atOnce, slowly, parse } = require('./mt_steps');
 const { mono } = require('./mt_clock');
 
 const CATALOG = process.env.MTRACK_SOMEIP_CATALOG || '/etc/oap/someip/someip-interfaces.json';
@@ -63,14 +65,21 @@ function saysLimit(ref, datatypes, memo, depth) {
 
 /** (about: the signals whose name, or a member in whose type, is about the limiter or the cruise control: mt_members.js) */
 function find(file) {
+    let text;
+    try { text = fs.readFileSync(file || CATALOG, 'utf8'); } catch (e) { return unreadable(e); }
+    return atOnce(search(text));
+}
+const unreadable = (e) => ({ ok: false, error: 'the interface list cannot be read (' + (e.code || e.message) + ')', interfaces: 0, hits: [], about: [] });
+/** find() in steps, from the list's text. */
+function* search(text) {
     const out = { ok: false, error: '', interfaces: 0, hits: [], about: [] };
     let db;
-    try { db = JSON.parse(fs.readFileSync(file || CATALOG, 'utf8')); } catch (e) { out.error = 'the interface list cannot be read (' + (e.code || e.message) + ')'; return out; }
+    try { db = yield* parse(text); } catch (e) { return unreadable(e); }
     const have = db && db.interfaces;
     if (!have || typeof have !== 'object') { out.error = 'the interface list has another shape'; return out; }
     out.ok = true;
     out.datatypes = db.datatypes && typeof db.datatypes === 'object' ? db.datatypes : {};
-    const memo = {}, held = holding(out.datatypes);
+    const memo = {}, held = yield* holdingSteps(out.datatypes);
     const inside = (f) => (!f || typeof f !== 'object' ? '' : typeof f.dataRef === 'string' ? saysLimit(f.dataRef, out.datatypes, memo, 0)
         : (Array.isArray(f.outputs) ? f.outputs : []).reduce((a, m) => a || (m && strongName(String(m.name)) ? m.name : m && saysLimit(m.dataRef, out.datatypes, memo, 0)) || '', ''));
     const ids = db.instanceIDs && typeof db.instanceIDs === 'object' ? db.instanceIDs : {};
@@ -81,22 +90,23 @@ function find(file) {
         if (!named) refs.forEach((x) => { if (x.path && about(x.path)) members.push(x); else membersAbout(x.ref, out.datatypes, 0, held).forEach((m) => members.push({ path: (x.path ? x.path + '.' : '') + m.path, ref: m.ref })); });
         if (members.length) out.about.push({ iface, name, kind, named, members, access: (usable(f.getter) ? 'r' : '') + (f.notifier || f.event ? 's' : '') });
     };
-    Object.keys(have).sort().forEach((iface) => {
+    for (const iface of Object.keys(have).sort()) {
         out.interfaces++;
         const unit = have[iface] || {}, whole = strongName(iface.split('.').pop());
-        [['fields', 'field'], ['events', 'event'], ['methods', 'method']].forEach((part) => {
-            namesOf(unit[part[0]]).forEach((name) => {
+        for (const part of [['fields', 'field'], ['events', 'event'], ['methods', 'method']]) {
+            for (const name of namesOf(unit[part[0]])) {
+                yield;
                 const strong = whole || strongName(name), all = unit[part[0]];
                 const f = all && !Array.isArray(all) ? all[name] : (all || []).filter((e) => e && e.name === name)[0] || null;
                 if (part[1] !== 'method') says(iface, name, part[1], f);
                 const byName = strong || WEAK.test(name) || WEAK_WORD.test(name), via = byName || part[1] === 'method' ? '' : inside(f);
-                if (!byName && !via) return;
+                if (!byName && !via) continue;
                 const access = f && typeof f === 'object' ? (usable(f.getter) ? 'r' : '') + (f.notifier || f.event ? 's' : '') + (f.setter ? 'w' : '') : '';
                 const instances = ids[iface] && typeof ids[iface] === 'object' ? Object.keys(ids[iface]) : [];
                 if (out.hits.length < MAX) out.hits.push({ iface, name, kind: part[1], access, strong, via, instances, def: f && typeof f === 'object' ? f : null });
-            });
-        });
-    });
+            }
+        }
+    }
     const order = (h) => (h.strong ? 0 : h.via ? 1 : 2);
     out.hits = out.hits.map((h, i) => ({ h, i })).sort((a, b) => order(a.h) - order(b.h) || a.i - b.i).map((x) => x.h);
     return out;
@@ -219,7 +229,8 @@ const rankOf = (iface, name) => { const k = RANK.indexOf(name), i = RANK.indexOf
  * signal (`loadConfig`, the kit's), else from the head unit's interface list. A photo of it tells how a speed limit
  * is given, without a drive.
  */
-function types(res, width, loadConfig) {
+const types = (res, width, loadConfig) => atOnce(typesSteps(res, width, loadConfig));
+function* typesSteps(res, width, loadConfig) {
     const out = [], own = {};
     const ownSchema = (h) => {
         if (own[h.iface] === undefined) { own[h.iface] = null; try { if (loadConfig) own[h.iface] = loadConfig(h.iface); } catch (e) { /* not read by this build */ } }
@@ -229,34 +240,42 @@ function types(res, width, loadConfig) {
     const hits = res.hits.filter((h) => h.kind !== 'method' && !ASIDE.test(h.name)).map((h, i) => ({ h, i, r: rankOf(h.iface, h.name) }));
     hits.sort((a, b) => a.r - b.r || a.i - b.i);
     let iface = null;
-    hits.forEach((x) => {
+    for (const x of hits) {
+        yield;
         const h = x.h, key = x.r <= 2;                       // BMW's own display of the sign: every name of its values
         if (h.iface !== iface) { iface = h.iface; out.push((h.strong ? '> ' : '  ') + iface); }
-        if (h.via) { out.push(('    ' + h.name + (h.kind === 'field' ? (h.access ? ' (' + h.access + ')' : '') : ' [event]') + ': has ' + h.via).slice(0, width)); return; }
+        if (h.via) { out.push(('    ' + h.name + (h.kind === 'field' ? (h.access ? ' (' + h.access + ')' : '') : ' [event]') + ': has ' + h.via).slice(0, width)); continue; }
         const sch = ownSchema(h) || schemaOf(h.def, res.datatypes), max = key ? 400 : 24;
         const head = '    ' + h.name + (h.kind === 'field' ? (h.access ? ' (' + h.access + ')' : '') : ' [event]') + ': ';
         const put = (text, indent) => wrap(text, width, indent).slice(0, key ? 30 : 6).forEach((l) => out.push(l));
-        if (!sch) { out.push(head + '(no type in the list)'); return; }
-        if (sch.t !== 'Struct' || !Array.isArray(sch.e) || !sch.e.length) { put(head + typeText(sch, 0, max), '        '); return; }
+        if (!sch) { out.push(head + '(no type in the list)'); continue; }
+        if (sch.t !== 'Struct' || !Array.isArray(sch.e) || !sch.e.length) { put(head + typeText(sch, 0, max), '        '); continue; }
         out.push(head.slice(0, -1));
         sch.e.forEach((m) => put('        ' + memberText(m, 1, max), '            '));
-    });
+    }
     return out;
 }
+
+/** What the lists say until survey() is done. */
+const READING = 'Reading the head unit\'s interface list. This takes a few seconds.';
 
 /** The members of one of find()'s `about` and what they are, as text. */
 const aboutText = (a, datatypes) => a.members.map((m) => (m.path ? m.path + ': ' : '') + typeText(listType(m.ref, datatypes), 1, 8)).join(',  ');
 
 /**
- * All the pages list of the head unit's interface list, from one reading: { ok, error, interfaces, count, names: lines,
+ * All the pages list of the head unit's interface list, from one reading: a promise of { ok, error, interfaces, count, names: lines,
  * types: lines, about: [{ iface, name, kind, access, named, text }] }. The list itself is let go again: it is megabytes, and
- * the app keeps only what it shows.
+ * the app keeps only what it shows. Read, parsed and searched a little at a time (mt_steps.js): in one go it held the app up,
+ * and the theme fades when that takes longer than the watchdog waits.
  */
 function survey(width, loadConfig, file) {
-    const res = find(file);
+    return new Promise((done) => fs.readFile(file || CATALOG, 'utf8', (e, text) => done(slowly(surveySteps(e ? unreadable(e) : text, width, loadConfig)))));
+}
+function* surveySteps(text, width, loadConfig) {
+    const res = typeof text === 'string' ? yield* search(text) : text, list = [];
     if (!res.ok) return { ok: false, error: res.error, interfaces: 0, count: 0, names: [], types: [], about: [] };
-    return { ok: true, error: '', interfaces: res.interfaces, count: res.hits.length, names: grouped(res, width), types: types(res, width, loadConfig),
-        about: res.about.map((a) => ({ iface: a.iface, name: a.name, kind: a.kind, access: a.access, named: a.named, text: aboutText(a, res.datatypes) })) };
+    for (const a of res.about) { yield; list.push({ iface: a.iface, name: a.name, kind: a.kind, access: a.access, named: a.named, text: aboutText(a, res.datatypes) }); }
+    return { ok: true, error: '', interfaces: res.interfaces, count: res.hits.length, names: grouped(res, width), types: yield* typesSteps(res, width, loadConfig), about: list };
 }
 
 /** A value as it came, short enough to read on a photo. */
@@ -613,8 +632,9 @@ class Live {
         });
         return out;
     }
-    /** Every name about the limiter or the cruise control in the head unit's interface list (`res`, of survey() or find()), with the names of its values. */
+    /** Every name about the limiter or the cruise control in the head unit's interface list (`res`, of survey() or find(); null: still being read), with the names of its values. */
     limiterNames(res, width) {
+        if (!res) return ['> ' + READING];
         if (!res.ok) return ['! ' + res.error];
         const out = ['> Every name about the limiter or the cruise control in this head unit\'s list (' + res.about.length + ' signals)'], read = {};
         this.rows.forEach((r) => { read[r.iface + '.' + r.name] = this.up[r.iface] || this._there(r.iface) ? 'on this car' : 'not on this car so far'; });
@@ -629,4 +649,4 @@ class Live {
     }
 }
 
-module.exports = { find, survey, lines, grouped, types, typeText, wrap, show, Live, CATALOG };
+module.exports = { find, survey, lines, grouped, types, typeText, wrap, show, Live, CATALOG, READING };

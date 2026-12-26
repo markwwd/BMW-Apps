@@ -75,7 +75,7 @@ the conditions all hold again, it waits 1 s before showing.
 | BMW warns about the car ahead | the display data's warning colour or symbol for the cruise control (`LDM_CRITICAL`, `LDM_CAR_CRITICAL`), and 3 s after it | no |
 | A door is open | a door switch reads open and the speed is above 5 km/h: BMW's display, until the door is closed. With *Diagnostics → While a door is open: BMW's whole display*, at any speed | the standstill part: setting |
 | Waiting for the Check Control signal | at start, until the Check Control list has come (at most 10 s, or 1.5 s after its interface subscribed) | no |
-| The cluster is showing a warning / BMW is using the cluster panel | the panel is locked, or parked behind BMW's content; M Track then waits 10 s before asking again. BMW's own list or dialog in the panel's place (the station list): M Track does not ask while it is open (at most 60 s, then the 10 s again), and is back when it has been gone for 0.2 s; every other reason in this table still comes first | no |
+| The cluster is showing a warning / BMW is using the cluster panel | the panel is locked, or parked behind BMW's content; M Track then waits 10 s before asking again. BMW's own list or dialog in the panel's place (the station list): M Track does not ask while it is open (at most 60 s, then the 10 s again, until that content has been seen gone), and is back when it has been gone for 0.2 s; every other reason in this table still comes first | no |
 | No current vehicle speed | no valid `statusCarSpeed2` for 1 s (0.5 to 3 s; no saved value can go outside these bounds; after a hold-up of the app see below), or at once when the car marks it invalid | the time only |
 | No current engine speed | no valid `statusEngineSpeed2` for 1.5 s, or at once when the car marks it invalid | no |
 | An error | any error in a callback hides the theme at once and keeps it hidden for 2 s; the supervisor's loop always goes on | no |
@@ -117,7 +117,7 @@ therefore released, not frozen on screen.
   invented. The rev pointers move smoothly between the car's rpm values: for a moment they run on along the recent
   change, at most 150 rpm (2.5 % of the diesel's scale) past the last value, and come back to it when no new one
   follows. The shift lights go by the car's value (and their own *Light-up lead*, 40 ms by default). The car sends most values only when they change, so between messages the last valid one
-  stays, as long as what sends it is there: 3 s after a provider has gone its values are dashes, too (a door or a gear is then not known). Not the Check Control's: a
+  stays, as long as what sends it is there: 3 s after a provider has gone, or after a last value that came late, its values are dashes, too (a door or a gear is then not known). Not the Check Control's: a
   warning is over when the car says so. Speed and rpm are asked for when none came for a moment (above), and the clock runs on from the cluster's
   last time (the cluster's own --:-- is kept).
 - The tyre pressures and temperatures are BMW's own TPMS values, read (never written) every 10 s, and dashes after 25 s without an answer; BMW's TPMS
